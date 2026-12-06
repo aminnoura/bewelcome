@@ -1,0 +1,4 @@
+node_modules/
+# Crawl output can contain your own messages and other members' usernames — never commit it.
+out/
+.env
