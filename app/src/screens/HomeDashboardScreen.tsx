@@ -64,6 +64,16 @@ export function HomeDashboardScreen() {
         )}
       </View>
 
+      {/* NEARBY */}
+      <Pressable onPress={() => navigate('nearby')} style={styles.nearbyBanner}>
+        <MapPin size={18} color={colors.brand} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.nearbyTitle}>Who's around?</Text>
+          <Text style={styles.nearbySub}>See members and chat rooms within 5 km of you.</Text>
+        </View>
+        <ChevronRight size={18} color={colors.muted} />
+      </Pressable>
+
       {/* 1. UPCOMING TRIP HERO */}
       {myTrip ? (
         <View style={styles.tripHero}>
@@ -431,6 +441,18 @@ export function HomeDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
+  nearbyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: radii.lg,
+    backgroundColor: colors.brandSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(243,112,0,0.25)',
+  },
+  nearbyTitle: { fontSize: 14, fontWeight: '800', color: colors.ink },
+  nearbySub: { fontSize: 12, color: colors.inkSecondary, marginTop: 2 },
   scroll: {
     padding: 16,
     gap: 18,

@@ -238,6 +238,30 @@ them ([src/push/push.ts](src/push/push.ts)):
 The text is rox's (`browser.notification.*` in the member's language), and the push carries the
 rox page to open (`url`).
 
+### Nearby people and chat rooms
+
+Members near each other find each other and chat in rooms ([src/nearby/](src/nearby/),
+[src/schema/nearbyFields.ts](src/schema/nearbyFields.ts)):
+
+- **Position.** While the app's Nearby screen is open it sends the device's position every minute
+  (`updateNearbyPresence`). It is rounded to ~100 m, counts for 15 minutes, and never leaves the
+  server: clients only see distances. `visible` lists the member under `nearbyPeople`; any fresh
+  position, visible or not, may open (`createRoom`) or ask to join (`requestToJoinRoom`) a room.
+- **Rooms.** A room sits where its creator opened it; `nearbyRooms` shows who is in it. Any member
+  of the room accepts or declines a request (`respondToRoomJoinRequest`); a declined member can't
+  ask that room again while it is open. A member is in one room at a time, and isn't listed under
+  `nearbyPeople` while in one. Joining or opening a room withdraws the member's other requests; the
+  last member out (`leaveRoom`) closes the room.
+- **Chat.** `sendRoomMessage`; `myRoom` has the last 50 messages, `roomMessages(before, take)`
+  pages back (oldest first in both).
+- **Realtime** over SSE (`Accept: text/event-stream` on `/graphql`, the same bearer token):
+  `roomEvents` (the viewer's room; ends when they leave or are taken out, or the room closes),
+  `myEvents` (their requests accepted or declined, a room they asked closed), `nearbyChanged` (fetch
+  the lists again). The events go through an in-process hub
+  ([src/nearby/events.ts](src/nearby/events.ts)): **with more than one server instance, swap it for
+  a shared one (Redis)**, or subscribers miss changes made on another instance.
+- The `nearby-cleanup` job takes out room members whose app hasn't sent a position for 2 hours.
+
 ### Search index
 
 New and edited forum posts and new messages go into rox's Manticore indexes (`forum_rt`,
@@ -257,19 +281,21 @@ Work that rox's cron does for what this service writes ([src/jobs/](src/jobs/)):
 | `activity-digests daily\|weekly\|monthly` | the same | The digests of new activities nearby (`activities:notifications:send`) |
 | `browser-push-retention` | daily at 03:00 UTC | Browser push records older than 7 days, and subscriptions not seen for a year (`browser-push:retention`) |
 | `data-retention` | daily at 03:00 UTC | Removes the private data of members who left a year ago, or asked for it right away: the member becomes `retired_<id>`, and their profile, addresses, pictures, gallery, preferences, notes, trips and conversations with retired members go (`data:retention`) |
+| `nearby-cleanup` | every 10 minutes | Takes room members whose position is 2 hours old out of their rooms, closes empty rooms, removes positions older than a day and the requests of closed rooms |
 
 Run them from cron with `npm run jobs -- <job>` (`dist/jobs/cli.js` in production), or set
 `RUN_JOBS=true` and the server runs them on that schedule. Each job holds a database lock while
 it runs, so several servers and cron never run one twice at once. rox's own cron does the same
 work for the website's writes; running both is safe, since a notification is sent once.
 
-### Its own table
+### Its own tables
 
-`api_push_device` (the app's push tokens) is the only table this service adds. Create it with
-`npm run db:migrate` ([sql/](sql/)); it's dropped with its members (foreign key, cascade).
-rox's Doctrine migrations don't know it: tell Doctrine to leave it alone with
+`api_push_device` (the app's push tokens) and the nearby tables (`api_nearby_presence`,
+`api_room`, `api_room_member`, `api_room_request`, `api_room_message`) are the tables this service
+adds. Create them with `npm run db:migrate` ([sql/](sql/)); they're dropped with their members
+(foreign keys, cascade). rox's Doctrine migrations don't know them: tell Doctrine to leave them alone with
 `schema_filter: ~^(?!api_)~` under `doctrine.dbal` in rox's `config/packages/doctrine.yaml`, or
-`doctrine:migrations:diff` will suggest dropping it.
+`doctrine:migrations:diff` will suggest dropping them.
 
 ### Settings
 

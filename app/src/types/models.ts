@@ -15,6 +15,7 @@ export type ScreenKey =
   | 'newThread'
   | 'newTrip'
   | 'editProfile'
+  | 'nearby'
   | 'settings';
 
 export interface Member {
@@ -153,4 +154,72 @@ export interface LocationSuggestion {
   latitude: number;
   longitude: number;
   countryCode: string;
+}
+
+// ---------------------------------------------------------------- nearby people & rooms
+
+/** A member as the Nearby lists show them. */
+export interface NearbyMember {
+  id: number;
+  username: string;
+  name: string;
+  initials: string;
+  avatarColor: string;
+  avatarUrl?: string;
+}
+
+export interface NearbyPerson {
+  member: NearbyMember;
+  distanceKm: number;
+}
+
+export type RoomRequestStatus = 'NONE' | 'PENDING' | 'DECLINED';
+
+export interface Room {
+  id: number;
+  name: string;
+  /** From the viewer; null without a recent position. */
+  distanceKm: number | null;
+  createdAt: string;
+  members: NearbyMember[];
+  memberCount: number;
+  viewerIsMember: boolean;
+  viewerRequestStatus: RoomRequestStatus;
+}
+
+export interface RoomRequest {
+  id: number;
+  member: NearbyMember | null;
+  createdAt: string;
+}
+
+export interface RoomMessage {
+  id: number;
+  author: NearbyMember | null;
+  body: string;
+  createdAt: string;
+}
+
+export interface MyRoom {
+  room: Room;
+  /** Open requests to join, oldest first. */
+  requests: RoomRequest[];
+  /** Oldest first (ascending id). */
+  messages: RoomMessage[];
+}
+
+export type RoomEventType = 'MESSAGE' | 'MEMBER_JOINED' | 'MEMBER_LEFT' | 'REQUEST_CREATED' | 'REQUEST_REMOVED' | 'CLOSED';
+
+export interface RoomEvent {
+  type: RoomEventType;
+  roomId: number;
+  requestId: number | null;
+  member: NearbyMember | null;
+  message: RoomMessage | null;
+  request: RoomRequest | null;
+}
+
+export interface ViewerEvent {
+  type: 'REQUEST_ACCEPTED' | 'REQUEST_DECLINED' | 'ROOM_CLOSED';
+  roomId: number;
 }

@@ -1807,3 +1807,67 @@ model api_push_device {
 
   @@index([member_id], map: "idx_api_push_device_member")
 }
+
+/// This service's own tables (sql/002_api_nearby.sql): nearby presence and chat rooms (src/nearby/).
+/// Scalar-only on purpose: the foreign keys live in SQL; no relation fields reach the member type.
+model api_nearby_presence {
+  member_id Int      @id
+  lat       Decimal  @db.Decimal(8, 5)
+  lng       Decimal  @db.Decimal(8, 5)
+  visible   Int      @default(0) @db.TinyInt
+  updated   DateTime @db.DateTime(0)
+
+  @@index([lat, lng], map: "idx_api_nearby_presence_lat_lng")
+  @@index([updated], map: "idx_api_nearby_presence_updated")
+}
+
+model api_room {
+  id         Int       @id @default(autoincrement())
+  creator_id Int
+  name       String    @db.VarChar(80)
+  lat        Decimal   @db.Decimal(8, 5)
+  lng        Decimal   @db.Decimal(8, 5)
+  created    DateTime  @db.DateTime(0)
+  closed     DateTime? @db.DateTime(0)
+
+  @@index([closed, lat, lng], map: "idx_api_room_closed_lat_lng")
+  @@index([creator_id], map: "idx_api_room_creator")
+}
+
+model api_room_member {
+  room_id   Int
+  member_id Int      @unique(map: "uniq_api_room_member_member")
+  joined    DateTime @db.DateTime(0)
+
+  @@id([room_id, member_id])
+  @@index([room_id], map: "idx_api_room_member_room")
+}
+
+enum api_room_request_status {
+  PENDING
+  DECLINED
+}
+
+model api_room_request {
+  id            Int                     @id @default(autoincrement())
+  room_id       Int
+  member_id     Int
+  status        api_room_request_status @default(PENDING)
+  created       DateTime                @db.DateTime(0)
+  decided_by_id Int?
+  decided       DateTime?               @db.DateTime(0)
+
+  @@unique([room_id, member_id], map: "uniq_api_room_request_room_member")
+  @@index([member_id, status], map: "idx_api_room_request_member_status")
+}
+
+model api_room_message {
+  id        Int      @id @default(autoincrement())
+  room_id   Int
+  author_id Int
+  body      String   @db.Text
+  created   DateTime @db.DateTime(0)
+
+  @@index([room_id, id], map: "idx_api_room_message_room_id")
+  @@index([author_id], map: "idx_api_room_message_author")
+}

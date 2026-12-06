@@ -43,6 +43,11 @@ export const policies: Record<string, ModelPolicy> = {
   passwordreset: { access: "hidden" },
   browser_push_subscription: { access: "hidden" },
   api_push_device: { access: "hidden" },
+  api_nearby_presence: { access: "hidden" },
+  api_room: { access: "hidden" },
+  api_room_member: { access: "hidden" },
+  api_room_request: { access: "hidden" },
+  api_room_message: { access: "hidden" },
   doctrine_migration_versions: { access: "hidden" },
 
   // ---- volunteers only: logs, moderation, mailing queues, money, configuration

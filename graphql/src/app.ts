@@ -14,16 +14,18 @@ import { tripFields } from "./schema/tripFields.ts";
 import { accountFields } from "./schema/accountFields.ts";
 import { pushFields } from "./schema/pushFields.ts";
 import { galleryFields } from "./schema/galleryFields.ts";
+import { nearbyFields } from "./schema/nearbyFields.ts";
 import { loadDatamodel } from "./schema/datamodel.ts";
 import { depthLimit } from "./schema/depthLimit.ts";
 import { BatchLoader } from "./schema/loader.ts";
 
 export function createSchema() {
-  const parts: ExtraFields[] = [authFields(), memberFields(), profileFields(), forumFields(), tripFields(), accountFields(), pushFields(), galleryFields()];
+  const parts: ExtraFields[] = [authFields(), memberFields(), profileFields(), forumFields(), tripFields(), accountFields(), pushFields(), galleryFields(), nearbyFields()];
   let typeFields: Record<string, GraphQLFieldConfigMap<Row, Context>> | null = null;
   return buildSchema(loadDatamodel(), {
     query: (types) => Object.assign({}, ...parts.map((p) => p.query(types))),
     mutation: (types) => Object.assign({}, ...parts.map((p) => p.mutation(types))),
+    subscription: (types) => Object.assign({}, ...parts.map((p) => p.subscription?.(types) ?? {})),
     typeFields: () => {
       // once: every type asks
       if (!typeFields) {

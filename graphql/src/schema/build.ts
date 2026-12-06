@@ -47,6 +47,8 @@ function merge<T>(root: string, generated: Record<string, T>, extra: Record<stri
 export type ExtraFields = {
   query: (types: Map<string, GraphQLObjectType>) => GraphQLFieldConfigMap<unknown, Context>;
   mutation: (types: Map<string, GraphQLObjectType>) => GraphQLFieldConfigMap<unknown, Context>;
+  /** Hand-written subscriptions (served over SSE); the schema has a Subscription type only with some. */
+  subscription?: (types: Map<string, GraphQLObjectType>) => GraphQLFieldConfigMap<unknown, Context>;
   /** Computed fields on the generated types, by Prisma model name (member: { avatarUrl }). */
   typeFields?: () => Record<string, GraphQLFieldConfigMap<Row, Context>>;
 };
@@ -449,6 +451,9 @@ export function buildSchema(dm: Datamodel, extra: ExtraFields): { schema: GraphQ
       name: "Mutation",
       fields: () => merge("Mutation", mutationFields, extra.mutation(objectTypes)),
     }),
+    ...(extra.subscription
+      ? { subscription: new GraphQLObjectType({ name: "Subscription", fields: () => extra.subscription!(objectTypes) }) }
+      : {}),
   });
   return { schema, names };
 }

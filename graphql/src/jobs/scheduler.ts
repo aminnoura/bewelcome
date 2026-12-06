@@ -1,6 +1,6 @@
 /**
  * With RUN_JOBS=true the server runs the jobs itself, instead of cron:
- * forum notifications and the forum edit lock every 5 minutes; the daily trip and activity digests,
+ * forum notifications and the forum edit lock every 5 minutes; the nearby rooms clean-up every 10; the daily trip and activity digests,
  * the data retention and the browser push clean-up once a day (03:00 UTC), the weekly digests on
  * Mondays and the monthly ones on the 1st.
  * The jobs' locks keep several servers from running the same job at once.
@@ -23,6 +23,9 @@ export function startScheduler(db: Db): void {
   };
   timers.push(setInterval(everyFive, 5 * 60_000));
   everyFive();
+
+  // nearby rooms: members whose app went away, empty rooms
+  timers.push(setInterval(() => run(db, "nearby-cleanup"), 10 * 60_000));
 
   // daily work at 03:00 UTC: check every minute whether that minute has come
   let lastDay = "";

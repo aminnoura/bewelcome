@@ -6438,6 +6438,9 @@ type Mutation {
   addMyTrip(trip: TripInput!): Trip!
   answerActivity(activityId: Int!, answer: ActivityAnswer!, comment: String): Activity!
 
+  """Withdraws the viewer's open request; false when there was none."""
+  cancelRoomJoinRequest(roomId: Int!): Boolean!
+
   """
   Changes the password. Every other token of the member stops working; use the returned one.
   """
@@ -6548,6 +6551,11 @@ type Mutation {
   createRights(data: RightsCreateInput!): Rights!
   createRightsvolunteers(data: RightsvolunteersCreateInput!): Rightsvolunteers!
   createRoles(data: RolesCreateInput!): Roles!
+
+  """
+  Opens a room where the viewer is, with the viewer in it (2–80 characters). Withdraws the viewer's open requests.
+  """
+  createRoom(name: String!): MyRoom!
   createStats(data: StatsCreateInput!): Stats!
   createSubTrips(data: SubTripsCreateInput!): SubTrips!
   createSubject(data: SubjectCreateInput!): Subject!
@@ -6894,6 +6902,9 @@ type Mutation {
   leaveActivity(activityId: Int!): Boolean!
   leaveGroup(groupId: Int!): Boolean!
 
+  """Leaves the viewer's room; the last one out closes it."""
+  leaveRoom: Boolean!
+
   """
   Exchanges a BeWelcome username (or email address) and password for a bearer token.
   """
@@ -6936,9 +6947,14 @@ type Mutation {
   requestEmailChange(email: String!, password: String!): Boolean!
 
   """
-  Mails a link to choose a new password. Always true, whether or not the member exists; at most one mail per member every 5 days.
+  Mails a link to choose a new password. Always true, whether or not the member exists; at most one mail per member an hour; a new one replaces the link sent before.
   """
   requestPasswordReset(usernameOrEmail: String!): Boolean!
+
+  """
+  Asks to join a room near the viewer. Not after the room declined the viewer.
+  """
+  requestToJoinRoom(roomId: Int!): Boolean!
 
   """Sends the confirmation mail again (3 times an hour at most)."""
   resendConfirmationEmail: Boolean!
@@ -6948,10 +6964,17 @@ type Mutation {
   """
   resetPassword(password: String!, token: String!, username: String!): AuthPayload!
   respondToHostingRequest(action: HostingRequestAction!, body: String, messageId: Int!): Message!
+
+  """Any member of the room accepts (they join) or declines a request."""
+  respondToRoomJoinRequest(accept: Boolean!, requestId: Int!): Boolean!
   sendHostingRequest(arrival: DateTime!, body: String!, departure: DateTime, flexible: Boolean, hostId: Int!, numberOfTravellers: Int!, subject: String!): Message!
 
   """Starts a conversation. The body is plain text."""
   sendMessage(body: String!, subject: String!, toMemberId: Int!): Message!
+  sendRoomMessage(
+    """At most 2000 characters."""
+    body: String!
+  ): RoomMessage!
 
   """
   Follow (true) or stop following (false) a thread. Returns the new state.
@@ -7218,6 +7241,11 @@ type Mutation {
   """Returns null when no row has this key."""
   updateMycontacts(data: MycontactsUpdateInput!, id: Int!): Mycontacts
 
+  """
+  The device's position, every minute while Nearby is open (kept for 15 minutes, rounded to ~100 m, never shown to others). `visible`: listed under People nearby.
+  """
+  updateNearbyPresence(lat: Float!, lng: Float!, visible: Boolean!): Boolean!
+
   """Returns null when no row has this key."""
   updateNewsletterRecipient(data: NewsletterRecipientUpdateInput!, newsletterId: Int!, receiverId: Int!): NewsletterRecipient
 
@@ -7343,6 +7371,15 @@ type Mutation {
   ): Comment!
 }
 
+type MyRoom {
+  """The last 50, oldest first (ascending id)."""
+  messages: [RoomMessage!]!
+
+  """Open requests, oldest first."""
+  requests: [RoomRequest!]!
+  room: Room!
+}
+
 """Table `mycontacts`."""
 type Mycontacts {
   """Column `Category`."""
@@ -7423,6 +7460,19 @@ input MycontactsWhere {
   idContact: IntFilter
   idMember: IntFilter
   updated: DateTimeFilter
+}
+
+"""
+Something changed near the viewer (a room or a person): fetch nearbyRooms and nearbyPeople again.
+"""
+type NearbyChange {
+  at: DateTime!
+}
+
+type NearbyPerson {
+  """Rounded to 0.1 km."""
+  distanceKm: Float!
+  member: Member!
 }
 
 """Table `newsletter_recipient`."""
@@ -9774,6 +9824,9 @@ type Query {
 
   """The viewer's inbox: one entry per conversation, most recent first."""
   myConversations(skip: Int, take: Int, unreadOnly: Boolean): [Conversation!]!
+
+  """The room the viewer is in, or null."""
+  myRoom: MyRoom
   myUnreadMessageCount: Int!
   mycontacts(id: Int!): Mycontacts
   mycontactsCount(where: MycontactsWhere): Int!
@@ -9785,6 +9838,25 @@ type Query {
     take: Int
     where: MycontactsWhere
   ): [Mycontacts!]!
+
+  """
+  Members who chose to be visible, near the viewer's position, nearest first. Members in a room aren't listed: they show under their room.
+  """
+  nearbyPeople(
+    """Kilometres, 0.5–25."""
+    radiusKm: Float = 5
+
+    """Usernames starting with this."""
+    search: String
+  ): [NearbyPerson!]!
+
+  """
+  Open rooms near the viewer's position, nearest first, with who is in them.
+  """
+  nearbyRooms(
+    """Kilometres, 0.5–25."""
+    radiusKm: Float = 5
+  ): [Room!]!
   newsletterRecipient(newsletterId: Int!, receiverId: Int!): NewsletterRecipient
   newsletterRecipientCount(where: NewsletterRecipientWhere): Int!
   newsletterRecipientList(
@@ -10043,6 +10115,11 @@ type Query {
     take: Int
     where: RolesWhere
   ): [Roles!]!
+
+  """
+  Earlier messages of the viewer's room: before message `before` (exclusive), oldest first, `take` 1–50.
+  """
+  roomMessages(before: Int, take: Int = 30): RoomMessagePage!
   stats(id: Int!): Stats
   statsCount(where: StatsWhere): Int!
   statsList(
@@ -10531,6 +10608,82 @@ input RolesWhere {
   name: StringFilter
 }
 
+"""
+A chat room of members near each other. Shows who is in it before joining.
+"""
+type Room {
+  createdAt: DateTime!
+
+  """From the viewer, rounded to 0.1 km; null without a fresh position."""
+  distanceKm: Float
+  id: Int!
+  memberCount: Int!
+
+  """Earliest first."""
+  members: [Member!]!
+  name: String!
+  viewerIsMember: Boolean!
+  viewerRequestStatus: RoomRequestStatus!
+}
+
+type RoomEvent {
+  """MEMBER_JOINED, MEMBER_LEFT: who."""
+  member: Member
+
+  """MESSAGE: the new message."""
+  message: RoomMessage
+
+  """REQUEST_CREATED: the request, while it is open."""
+  request: RoomRequest
+
+  """REQUEST_CREATED, REQUEST_REMOVED: which request."""
+  requestId: Int
+  roomId: Int!
+  type: RoomEventType!
+}
+
+enum RoomEventType {
+  CLOSED
+  MEMBER_JOINED
+  MEMBER_LEFT
+  MESSAGE
+  REQUEST_CREATED
+  REQUEST_REMOVED
+}
+
+type RoomMessage {
+  author: Member
+  body: String!
+  createdAt: DateTime!
+
+  """Grows with each message: the order, and the cursor for roomMessages."""
+  id: Int!
+}
+
+type RoomMessagePage {
+  """There are messages before these."""
+  hasMore: Boolean!
+
+  """Oldest first (ascending id)."""
+  messages: [RoomMessage!]!
+}
+
+"""A member asking to join; any member of the room answers."""
+type RoomRequest {
+  createdAt: DateTime!
+  id: Int!
+  member: Member
+}
+
+"""
+The viewer's request to join a room: none, waiting for an answer, or declined (can't ask that room again).
+"""
+enum RoomRequestStatus {
+  DECLINED
+  NONE
+  PENDING
+}
+
 """The second step of the sign-up (rox: finish setup)."""
 input SignupDetailsInput {
   """`yes` or `no`."""
@@ -10810,6 +10963,23 @@ input SubjectWhere {
   OR: [SubjectWhere!]
   id: IntFilter
   subject: StringFilter
+}
+
+type Subscription {
+  """
+  The viewer's requests: accepted (load myRoom), declined, or the room closed.
+  """
+  myEvents: ViewerEvent!
+
+  """
+  Something changed near the viewer's current position (checked at each change, so it follows the viewer as they move).
+  """
+  nearbyChanged: NearbyChange!
+
+  """
+  What happens in the viewer's room. Ends after the viewer leaves (or is taken out) or the room closes: subscribe again after joining another.
+  """
+  roomEvents: RoomEvent!
 }
 
 """Table `team_coordinator`."""
@@ -11281,6 +11451,17 @@ type Viewer {
   """Volunteer rights held with a level above 0."""
   rights: [String!]!
   username: String!
+}
+
+type ViewerEvent {
+  roomId: Int!
+  type: ViewerEventType!
+}
+
+enum ViewerEventType {
+  REQUEST_ACCEPTED
+  REQUEST_DECLINED
+  ROOM_CLOSED
 }
 
 """Table `word`."""

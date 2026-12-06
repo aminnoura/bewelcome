@@ -11,6 +11,7 @@ import {
   Calendar,
   Compass,
   Home,
+  MapPin,
   MessageCircle,
   Route,
   SlidersHorizontal,
@@ -26,6 +27,7 @@ import { ScreenKey } from '../types/models';
 const SIDEBAR_ITEMS: { key: ScreenKey; label: string; Icon: any; badgeKey?: 'unread' | 'events' }[] = [
   { key: 'home', label: 'Dashboard', Icon: Home },
   { key: 'explore', label: 'Find Hosts', Icon: Compass },
+  { key: 'nearby', label: 'Nearby', Icon: MapPin },
   { key: 'trips', label: 'My Trips', Icon: Route },
   { key: 'messages', label: 'Requests & Chat', Icon: MessageCircle, badgeKey: 'unread' },
   { key: 'activities', label: 'Events', Icon: Calendar, badgeKey: 'events' },

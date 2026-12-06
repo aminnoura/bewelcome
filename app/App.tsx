@@ -18,6 +18,7 @@ import { AccountSetupScreen } from './src/screens/AccountSetupScreen';
 import { EditProfileScreen } from './src/screens/EditProfileScreen';
 import { ForumThreadScreen, NewThreadScreen } from './src/screens/ForumThreadScreen';
 import { NewTripScreen } from './src/screens/NewTripScreen';
+import { NearbyScreen } from './src/screens/NearbyScreen';
 import { colors } from './src/theme/tokens';
 
 function RootNavigator() {
@@ -59,6 +60,8 @@ function RootNavigator() {
         return <NewThreadScreen />;
       case 'newTrip':
         return <NewTripScreen />;
+      case 'nearby':
+        return <NearbyScreen />;
       default:
         return <HomeDashboardScreen />;
     }

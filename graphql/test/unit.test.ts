@@ -223,3 +223,87 @@ describe("signed links", async () => {
     expect(checkQuery("thing:1", url)).toBe(false);
   });
 });
+
+describe("nearby helpers", async () => {
+  const { roundCoord, validPoint, clampRadius, distanceKm, boundingBox, startsWithPattern } = await import("../src/nearby/presence.ts");
+  const { validRoomName, clampTake } = await import("../src/nearby/rooms.ts");
+  const { Subscription, pipe, hub } = await import("../src/nearby/events.ts");
+
+  it("rounds positions to ~100 m and checks they are on Earth", () => {
+    expect(roundCoord(52.520008)).toBe(52.52);
+    expect(roundCoord(-0.12345)).toBe(-0.123);
+    expect(validPoint(90, 180)).toBe(true);
+    expect(validPoint(90.1, 0)).toBe(false);
+    expect(validPoint(Number.NaN, 0)).toBe(false);
+  });
+
+  it("clamps the radius to 0.5–25 km", () => {
+    expect(clampRadius(undefined)).toBe(5);
+    expect(clampRadius(0)).toBe(0.5);
+    expect(clampRadius(1000)).toBe(25);
+    expect(clampRadius(Number.POSITIVE_INFINITY)).toBe(5);
+  });
+
+  it("boxes every point within the radius", () => {
+    for (const center of [{ lat: 0, lng: 0 }, { lat: 60, lng: 10 }, { lat: -33.9, lng: 151.2 }]) {
+      const box = boundingBox(center, 10);
+      for (let deg = 0; deg < 360; deg += 15) {
+        // a point 9.9 km away in each direction
+        const rad = (deg * Math.PI) / 180;
+        const p = {
+          lat: center.lat + (9.9 / 110.574) * Math.cos(rad),
+          lng: center.lng + (9.9 / (111.32 * Math.cos((center.lat * Math.PI) / 180))) * Math.sin(rad),
+        };
+        expect(distanceKm(center, p)).toBeLessThan(10.1);
+        expect(p.lat).toBeGreaterThanOrEqual(box.minLat);
+        expect(p.lat).toBeLessThanOrEqual(box.maxLat);
+        expect(p.lng).toBeGreaterThanOrEqual(box.minLng);
+        expect(p.lng).toBeLessThanOrEqual(box.maxLng);
+      }
+    }
+  });
+
+  it("takes LIKE wildcards in a search literally", () => {
+    expect(startsWithPattern("a_b%c\\")).toBe("a\\_b\\%c\\\\%");
+  });
+
+  it("takes trimmed room names of 2 to 80 characters", () => {
+    expect(validRoomName("  Coffee   by the river ")).toBe("Coffee by the river");
+    expect(() => validRoomName(" x ")).toThrow();
+    expect(() => validRoomName("x".repeat(81))).toThrow();
+    expect(validRoomName("x".repeat(80))).toHaveLength(80);
+  });
+
+  it("clamps a message page to 1–50", () => {
+    expect(clampTake(undefined)).toBe(30);
+    expect(clampTake(0)).toBe(1);
+    expect(clampTake(-5)).toBe(1);
+    expect(clampTake(500)).toBe(50);
+  });
+
+  it("queues events from the moment a subscription is made, and frees it on return()", async () => {
+    const sub = new Subscription<number>("unit");
+    hub.emit("unit", 1);
+    const out = pipe(sub, (n) => (n % 2 ? { value: n * 10 } : { skip: true as const }));
+    hub.emit("unit", 2);
+    hub.emit("unit", 3);
+    expect(await out.next()).toEqual({ value: 10, done: false });
+    expect(await out.next()).toEqual({ value: 30, done: false });
+    // waiting for an event that never comes: return() still ends it
+    const waiting = out.next();
+    await out.return!();
+    expect(await waiting).toEqual({ value: undefined, done: true });
+    expect(hub.listenerCount("unit")).toBe(0);
+  });
+
+  it("ends a stream after its last event", async () => {
+    const out = pipe(new Subscription<string>("unit2"), (s) => ({ value: s, last: s === "bye" }));
+    hub.emit("unit2", "hi");
+    hub.emit("unit2", "bye");
+    hub.emit("unit2", "after");
+    expect((await out.next()).value).toBe("hi");
+    expect((await out.next()).value).toBe("bye");
+    expect((await out.next()).done).toBe(true);
+    expect(hub.listenerCount("unit2")).toBe(0);
+  });
+});

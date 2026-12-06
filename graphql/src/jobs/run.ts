@@ -10,6 +10,7 @@ import {
   withLock,
   type DigestFrequency,
 } from "./jobs.ts";
+import { cleanupNearby } from "../nearby/rooms.ts";
 
 const frequencyOf = (job: string, frequency?: string) => {
   if (!["daily", "weekly", "monthly"].includes(frequency ?? "")) throw new Error(`${job} needs daily, weekly or monthly`);
@@ -31,6 +32,10 @@ export const JOBS = {
   },
   "forum-lock-edit": async (db: Db) => `ended editing of ${await lockForumEdits(db)} posts`,
   "data-retention": async (db: Db) => `removed the private data of ${await runDataRetention(db)} members`,
+  "nearby-cleanup": async (db: Db) => {
+    const r = await cleanupNearby(db);
+    return `took ${r.evicted} inactive members out of their rooms, closed ${r.closed} empty rooms, removed ${r.presences} old positions and ${r.requests} requests of closed rooms`;
+  },
 } as const;
 
 export type JobName = keyof typeof JOBS;

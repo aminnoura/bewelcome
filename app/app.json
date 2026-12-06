@@ -31,6 +31,12 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "BeWelcome uses your location while Nearby is open, to show members and chat rooms around you."
+        }
       ]
     ]
   }
