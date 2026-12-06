@@ -62,3 +62,17 @@ docker compose up -d --build
 - API / Backend: `http://localhost`
 - MailPit (local email viewer): `http://localhost:1080`
 - Seeded test users: `bwadmin`, `admin`, `member-3`, `member-6` (password: `password`)
+
+## Live Demo (Render, free)
+
+[render.yaml](render.yaml) deploys one free Render web service, built from
+[graphql/deploy/Dockerfile](graphql/deploy/Dockerfile): the GraphQL API at `/graphql`, the app's web
+version at `/`, and a MariaDB seeded with the backend's fixture data
+([graphql/deploy/seed.sql.gz](graphql/deploy/seed.sql.gz); log in as `member-3` / `password`).
+
+- Deploy: Render dashboard → New → Blueprint → this repository.
+- Phone: `EXPO_PUBLIC_GRAPHQL_URL=https://<service>.onrender.com/graphql npx expo start`, then pick "Live".
+- The free service sleeps after 15 minutes without requests (the next one takes about a minute), and
+  the database starts over from the seed on every start. Mails are only logged.
+- New mock data: dump the local database again
+  (`docker exec backend-db-1 mariadb-dump -ubewelcome -pbewelcome --single-transaction --skip-dump-date bewelcome | gzip -9 > graphql/deploy/seed.sql.gz`).

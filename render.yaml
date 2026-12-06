@@ -1,0 +1,15 @@
+# Render Blueprint: the GraphQL API with mock data, and the app's web version at /.
+# Render dashboard → New → Blueprint → this repository.
+services:
+  - type: web
+    name: bewelcome-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./graphql/deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GRAPHQL_INTROSPECTION
+        value: "true"

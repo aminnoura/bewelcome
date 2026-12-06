@@ -1,0 +1,10 @@
+**/node_modules
+**/.expo
+**/dist
+**/.env
+**/.env.*
+.git
+backend
+design
+graphql/src/generated
+graphql/test

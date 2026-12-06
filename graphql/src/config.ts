@@ -76,6 +76,8 @@ export const config = {
    * link). Without it, this server signs and serves such links itself.
    */
   roxAppSecret: process.env.ROX_APP_SECRET || "",
+  /** The app's web build (`expo export -p web`), served at / next to the API. Empty: none. */
+  webDir: process.env.WEB_DIR || "",
   /** Run the scheduled jobs (notification mails, digests, data retention) inside the server. */
   runJobs: process.env.RUN_JOBS === "true",
 };

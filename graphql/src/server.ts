@@ -8,6 +8,7 @@ import { agoraNotificationsOff, verifyAgoraOffRequest } from "./member/agora.ts"
 import { translator } from "./mail/translate.ts";
 import { escapeHtml } from "./mail/layout.ts";
 import { startScheduler, stopScheduler } from "./jobs/scheduler.ts";
+import { serveWeb } from "./web.ts";
 
 const yoga = createApp(prisma);
 
@@ -26,6 +27,10 @@ const server = createServer((req, res) => {
   }
   if (req.url?.startsWith("/agora/notifications/off/") && req.method === "GET") {
     void agoraOff(new URL(req.url, "http://local"), res);
+    return;
+  }
+  if (config.webDir && (req.method === "GET" || req.method === "HEAD") && !req.url?.startsWith("/graphql")) {
+    void serveWeb(config.webDir, req, res);
     return;
   }
   void yoga(req, res, { clientAddress: req.socket.remoteAddress ?? "unknown" });
