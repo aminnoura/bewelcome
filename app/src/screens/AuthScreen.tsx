@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,7 +11,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { ArrowRight, Eye, EyeOff, Globe, ShieldCheck } from 'lucide-react-native';
+import { ArrowRight, Download, Eye, EyeOff, Globe, ShieldCheck } from 'lucide-react-native';
 import {
   errorMessage,
   getApiBaseUrl,
@@ -23,6 +25,11 @@ import { Avatar, Button, SegmentedTabs } from '../components/UI';
 import { Chip, Field, FormMessage } from '../components/Form';
 import { useApp } from '../context/AppContext';
 import { breakpoints, colors, radii } from '../theme/tokens';
+
+/** The Android build, offered on the web version (latest GitHub release of this repository). */
+const ANDROID_APK_URL =
+  process.env.EXPO_PUBLIC_ANDROID_APK_URL ||
+  'https://github.com/aminnoura/bewelcome/releases/latest/download/bewelcome.apk';
 
 type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
 
@@ -374,6 +381,18 @@ export function AuthScreen() {
             <ShieldCheck size={15} color={colors.green} />
             <Text style={styles.trustText}>Community-verified · Zero ads · Non-profit</Text>
           </View>
+
+          {Platform.OS === 'web' && (
+            <Pressable
+              onPress={() => Linking.openURL(ANDROID_APK_URL)}
+              style={styles.apkLink}
+              accessibilityRole="link"
+              hitSlop={6}
+            >
+              <Download size={15} color={colors.brand} />
+              <Text style={styles.apkLinkText}>Get the Android app (APK)</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </ScrollView>
@@ -594,6 +613,18 @@ const styles = StyleSheet.create({
   trustText: {
     fontSize: 12,
     color: colors.muted,
+  },
+  apkLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 12,
+  },
+  apkLinkText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.brand,
   },
   errorBox: {
     backgroundColor: colors.redSoft,

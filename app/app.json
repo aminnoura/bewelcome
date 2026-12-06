@@ -37,6 +37,14 @@
         {
           "locationWhenInUsePermission": "BeWelcome uses your location while Nearby is open, to show members and chat rooms around you."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
       ]
     ]
   }
