@@ -18,7 +18,8 @@ APK=android/app/build/outputs/apk/release/app-release.apk
 
 if [ -z "${SKIP_BUILD:-}" ]; then
   npx expo prebuild -p android --no-install
-  git checkout -- package.json 2>/dev/null || true # prebuild rewrites the npm scripts
+  # prebuild rewrites the android/ios npm scripts: put them back
+  sed -i '' 's|"android": "expo run:android"|"android": "expo start --android"|; s|"ios": "expo run:ios"|"ios": "expo start --ios"|' package.json
   (cd android && NODE_ENV=production ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a)
 fi
 

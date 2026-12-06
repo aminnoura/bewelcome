@@ -10,12 +10,18 @@
       "bundleIdentifier": "org.bewelcome.app"
     },
     "android": {
-      "package": "org.bewelcome.app"
+      "package": "org.bewelcome.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
     },
     "web": {
       "bundler": "metro",
       "output": "single",
-      "name": "BeWelcome — Hospitality Exchange"
+      "name": "BeWelcome — Hospitality Exchange",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       [
@@ -45,7 +51,16 @@
             "usesCleartextTraffic": true
           }
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F37000",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200
+        }
       ]
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }
