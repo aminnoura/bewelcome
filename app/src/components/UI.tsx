@@ -97,9 +97,11 @@ export function Button({
   variant = 'brand',
   size = 'md',
   style,
+  disabled = false,
 }: {
   label: string;
   onPress?: () => void;
+  disabled?: boolean;
   variant?: 'brand' | 'ink' | 'green' | 'outline' | 'ghost';
   size?: 'sm' | 'md';
   style?: ViewStyle;
@@ -115,6 +117,8 @@ export function Button({
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.btn,
         {
@@ -122,7 +126,7 @@ export function Button({
           borderColor: palette.border,
           paddingVertical: size === 'sm' ? 8 : 11,
           paddingHorizontal: size === 'sm' ? 13 : 16,
-          opacity: pressed ? 0.85 : 1,
+          opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
         },
         style,
       ]}

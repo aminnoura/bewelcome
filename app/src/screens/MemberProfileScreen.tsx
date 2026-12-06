@@ -2,14 +2,77 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ArrowLeft, BedDouble, MapPin, ShieldCheck } from 'lucide-react-native';
 import { Avatar, Badge, Button, Card, SegmentedTabs } from '../components/UI';
+import { Chip, ChipRow, Field, formStyles, FormMessage, toggled } from '../components/Form';
+import { COMMENT_RELATIONS, CommentQuality, CommentRelation, errorMessage, writeComment } from '../api/bewelcomeApi';
+import { Member } from '../types/models';
+import { GalleryCard } from '../components/GalleryCard';
 import { useApp } from '../context/AppContext';
 import { breakpoints, colors, radii } from '../theme/tokens';
+
+const QUALITIES: { key: CommentQuality; label: string }[] = [
+  { key: 'POSITIVE', label: 'Positive' },
+  { key: 'NEUTRAL', label: 'Neutral' },
+  { key: 'NEGATIVE', label: 'Negative' },
+];
+
+/** Write (or change) the viewer's reference about a member. */
+function WriteReference({ member, onDone }: { member: Member; onDone: () => void }) {
+  const [quality, setQuality] = useState<CommentQuality>('POSITIVE');
+  const [relations, setRelations] = useState<CommentRelation[]>([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    setError(null);
+    if (relations.length === 0) return setError('Say how you know each other.');
+    setBusy(true);
+    try {
+      await writeComment({ toMemberId: member.id, quality, relations, text: text.trim() });
+      onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.refCard}>
+      <Text style={formStyles.label}>Your experience</Text>
+      <ChipRow>
+        {QUALITIES.map((q) => (
+          <Chip key={q.key} label={q.label} selected={quality === q.key} onPress={() => setQuality(q.key)} />
+        ))}
+      </ChipRow>
+      <Text style={formStyles.label}>How you know {member.name.split(' ')[0]}</Text>
+      <ChipRow>
+        {COMMENT_RELATIONS.map((r) => (
+          <Chip key={r.key} label={r.label} selected={relations.includes(r.key)} onPress={() => setRelations(toggled(relations, r.key))} />
+        ))}
+      </ChipRow>
+      <Field
+        label="Reference"
+        value={text}
+        onChangeText={setText}
+        multiline
+        hint={
+          quality === 'NEGATIVE'
+            ? 'Negative references are checked by the safety team, and you cannot change them afterwards.'
+            : 'No email addresses or phone numbers. Writing again changes your earlier reference.'
+        }
+      />
+      <FormMessage text={error} />
+      <Button label={busy ? 'Saving…' : 'Save reference'} onPress={submit} disabled={busy || !text.trim()} />
+    </View>
+  );
+}
 
 export function MemberProfileScreen() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= breakpoints.desktop;
-  const { selectedHost: m, me, navigate, openRequestForHost } = useApp();
-  const [tab, setTab] = useState<'about' | 'home' | 'refs'>('about');
+  const { selectedHost: m, me, navigate, openRequestForHost, openHostProfileByUsername } = useApp();
+  const [tab, setTab] = useState<'about' | 'home' | 'refs' | 'photos'>('about');
+  const [writing, setWriting] = useState(false);
 
   if (!m) {
     return (
@@ -93,6 +156,7 @@ export function MemberProfileScreen() {
             { key: 'about', label: 'About' },
             { key: 'home', label: 'My Home' },
             { key: 'refs', label: `Refs (${m.positiveComments})` },
+            { key: 'photos', label: 'Photos' },
           ]}
           value={tab}
           onChange={setTab}
@@ -133,9 +197,20 @@ export function MemberProfileScreen() {
         {(isDesktop || tab === 'refs') && (
           <Card style={[{ gap: 12 }, isDesktop && { flex: 1 }]}>
             <View style={styles.refsHeader}>
-              <Text style={styles.kicker}>TRUST REFERENCES ({m.positiveComments})</Text>
-              <Badge label="100% Positive" tone="green" />
+              <Text style={styles.kicker}>TRUST REFERENCES ({m.comments.length})</Text>
+              {m.username !== me.username && !writing && (
+                <Button label="Write a reference" variant="outline" size="sm" onPress={() => setWriting(true)} />
+              )}
             </View>
+            {writing && (
+              <WriteReference
+                member={m}
+                onDone={() => {
+                  setWriting(false);
+                  openHostProfileByUsername(m.username);
+                }}
+              />
+            )}
             {m.comments.length === 0 ? (
               <Text style={styles.paragraph}>No written references yet.</Text>
             ) : (
@@ -148,7 +223,15 @@ export function MemberProfileScreen() {
                         {c.fromName} · <Text style={{ fontWeight: '400' }}>{c.relation}</Text>
                       </Text>
                     </View>
-                    <Text style={styles.refPositive}>POSITIVE</Text>
+                    <Text
+                      style={[
+                        styles.refPositive,
+                        c.quality === 'Negative' && { color: colors.redText },
+                        c.quality === 'Neutral' && { color: colors.muted },
+                      ]}
+                    >
+                      {c.quality.toUpperCase()}
+                    </Text>
                   </View>
                   <Text style={styles.paragraph}>“{c.text}”</Text>
                   <Text style={styles.refDate}>{c.date}</Text>
@@ -158,6 +241,8 @@ export function MemberProfileScreen() {
           </Card>
         )}
       </View>
+
+      {(isDesktop || tab === 'photos') && m.id > 0 && <GalleryCard memberId={m.id} mine={m.username === me.username} />}
     </ScrollView>
   );
 }

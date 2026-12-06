@@ -19,8 +19,10 @@ export function HostingRequestScreen() {
   const isDesktop = width >= breakpoints.desktop;
   const { selectedHost: host, navigate, createHostingRequest } = useApp();
 
-  const [arrival, setArrival] = useState('May 14');
-  const [departure, setDeparture] = useState('May 17');
+  const [arrival, setArrival] = useState(isoDateIn(14));
+  const [departure, setDeparture] = useState(isoDateIn(17));
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [guests, setGuests] = useState(1);
   const [flexible, setFlexible] = useState(true);
   const [message, setMessage] = useState(
@@ -47,9 +49,24 @@ export function HostingRequestScreen() {
     );
   }
 
-  const handleSend = () => {
-    if (!message.trim()) return;
-    createHostingRequest({ host, arrival, departure, guests, flexible, message });
+  const handleSend = async () => {
+    setError(null);
+    if (!message.trim()) {
+      setError('Write a personal message to your host.');
+      return;
+    }
+    if (!ISO_DATE.test(arrival) || !ISO_DATE.test(departure)) {
+      setError('Enter the dates as YYYY-MM-DD.');
+      return;
+    }
+    if (departure < arrival) {
+      setError('Departure must be on or after arrival.');
+      return;
+    }
+    setSending(true);
+    const failure = await createHostingRequest({ host, arrival, departure, guests, flexible, message });
+    setSending(false);
+    if (failure) setError(failure);
   };
 
   return (
@@ -74,14 +91,14 @@ export function HostingRequestScreen() {
               <Text style={styles.label}>ARRIVAL</Text>
               <View style={styles.inputRow}>
                 <Calendar size={14} color={colors.brand} />
-                <TextInput value={arrival} onChangeText={setArrival} style={styles.inputBare} />
+                <TextInput value={arrival} onChangeText={setArrival} placeholder="YYYY-MM-DD" style={styles.inputBare} />
               </View>
             </View>
             <View style={styles.dateField}>
               <Text style={styles.label}>DEPARTURE</Text>
               <View style={styles.inputRow}>
                 <Calendar size={14} color={colors.brand} />
-                <TextInput value={departure} onChangeText={setDeparture} style={styles.inputBare} />
+                <TextInput value={departure} onChangeText={setDeparture} placeholder="YYYY-MM-DD" style={styles.inputBare} />
               </View>
             </View>
           </View>
@@ -128,7 +145,12 @@ export function HostingRequestScreen() {
             />
           </View>
 
-          <Button label="Send Hosting Request" variant="brand" onPress={handleSend} />
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <Button
+            label={sending ? 'Sending…' : 'Send Hosting Request'}
+            variant="brand"
+            onPress={sending ? () => {} : handleSend}
+          />
         </Card>
 
         {/* Host Rules Reminder */}
@@ -159,7 +181,15 @@ export function HostingRequestScreen() {
   );
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Today + `days`, as YYYY-MM-DD. */
+function isoDateIn(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 const styles = StyleSheet.create({
+  error: { fontSize: 12, fontWeight: '700', color: '#DC2626' },
   scroll: { padding: 16, gap: 14, paddingBottom: 28 },
   scrollDesktop: { padding: 28, maxWidth: 1120, width: '100%', alignSelf: 'center' },
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

@@ -8,7 +8,6 @@ import {
   View,
 } from 'react-native';
 import { Calendar, ChevronRight, Clock, Mail, MapPin, Plus, Search, User } from 'lucide-react-native';
-import { getEffectiveApiBaseUrl } from '../api/bewelcomeApi';
 import { Avatar, Badge, Button, Card, SegmentedTabs } from '../components/UI';
 import { useApp } from '../context/AppContext';
 import { breakpoints, colors, radii } from '../theme/tokens';
@@ -325,7 +324,6 @@ export function HomeDashboardScreen() {
               ) : (
                 visitorTrips.map((v) => {
                   const username = v.travelerName || 'Traveler';
-                  const avatarUrl = `${getEffectiveApiBaseUrl()}/members/avatar/${username}/128`;
                   return (
                     <View
                       key={v.id}
@@ -337,7 +335,7 @@ export function HomeDashboardScreen() {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                         <Avatar
                           initials={username.slice(0, 2).toUpperCase()}
-                          uri={avatarUrl}
+                          uri={v.travelerAvatarUrl}
                           size={44}
                         />
                         <View style={{ flex: 1, gap: 3 }}>

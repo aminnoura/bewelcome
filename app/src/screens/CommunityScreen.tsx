@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { MessageSquare } from 'lucide-react-native';
 import { Badge, Button, Card } from '../components/UI';
 import { useApp } from '../context/AppContext';
@@ -8,13 +8,16 @@ import { breakpoints, colors } from '../theme/tokens';
 export function CommunityScreen() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= breakpoints.desktop;
-  const { threads, groups, toggleGroup } = useApp();
+  const { threads, groups, toggleGroup, openThread, navigate } = useApp();
 
   return (
     <ScrollView contentContainerStyle={[styles.scroll, isDesktop && styles.scrollDesktop]}>
-      <View>
-        <Text style={styles.title}>Community Forums &amp; Groups</Text>
-        <Text style={styles.sub}>Local recommendations, travel tips, and BeWelcome groups.</Text>
+      <View style={styles.rowBetween}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Community Forums &amp; Groups</Text>
+          <Text style={styles.sub}>Local recommendations, travel tips, and BeWelcome groups.</Text>
+        </View>
+        <Button label="New discussion" size="sm" onPress={() => navigate('newThread')} />
       </View>
 
       <View style={[styles.grid, isDesktop && styles.gridDesktop]}>
@@ -31,7 +34,8 @@ export function CommunityScreen() {
             </Card>
           ) : (
             threads.map((t) => (
-              <Card key={t.id} style={{ gap: 8 }}>
+              <Pressable key={t.id} onPress={() => openThread(t)} accessibilityRole="link">
+              <Card style={{ gap: 8 }}>
               <View style={styles.rowBetween}>
                 <Badge label={t.groupName} tone="brand" />
                 <Text style={styles.meta}>
@@ -49,6 +53,7 @@ export function CommunityScreen() {
                 </View>
               </View>
             </Card>
+            </Pressable>
           ))
         )}
         </View>

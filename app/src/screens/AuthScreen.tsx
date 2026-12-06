@@ -11,15 +11,166 @@ import {
 } from 'react-native';
 import { ArrowRight, Eye, EyeOff, Globe, ShieldCheck } from 'lucide-react-native';
 import {
+  errorMessage,
   getApiBaseUrl,
   LOCAL_API_URL,
+  requestPasswordReset,
   PROD_API_URL,
   setApiBaseUrl,
 } from '../api/bewelcomeApi';
 import { BeWelcomeLogo } from '../components/BeWelcomeLogo';
-import { Avatar, SegmentedTabs } from '../components/UI';
+import { Avatar, Button, SegmentedTabs } from '../components/UI';
+import { Chip, Field, FormMessage } from '../components/Form';
 import { useApp } from '../context/AppContext';
 import { breakpoints, colors, radii } from '../theme/tokens';
+
+type AuthMode = 'login' | 'signup' | 'forgot' | 'reset';
+
+const TITLES: Record<AuthMode, { title: string; sub: string }> = {
+  login: { title: 'Sign in', sub: 'Access your upcoming trips, host requests, and joined events.' },
+  signup: { title: 'Join BeWelcome', sub: 'Free, forever. You confirm your email and fill in your profile next.' },
+  forgot: { title: 'Forgot your password?', sub: 'We mail you a link to set a new one.' },
+  reset: { title: 'Set a new password', sub: 'Use the code from the link in the mail we sent you.' },
+};
+
+function SignupForm({ onBack }: { onBack: () => void }) {
+  const { signup } = useApp();
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [terms, setTerms] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    setError(null);
+    // The server's rule (rox's): 4–20 characters, starts with a letter, ends with a letter or digit.
+    if (!/^[a-z](?!.*[-_.][-_.])[a-z0-9-._]{2,18}[a-z0-9]$/i.test(username.trim())) {
+      setError('Usernames are 4 to 20 letters, digits, dots, dashes or underscores, starting with a letter.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Passwords need at least 8 characters.');
+      return;
+    }
+    if (!terms) {
+      setError('Please accept the terms of use and the privacy policy.');
+      return;
+    }
+    setBusy(true);
+    const res = await signup({ username, email, password, acceptTerms: terms });
+    setBusy(false);
+    if (!res.ok) setError(res.error || 'Sign-up failed.');
+  };
+
+  return (
+    <>
+      <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} />
+      <Field
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        autoComplete="email"
+      />
+      <Field
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoCapitalize="none"
+        hint="At least 8 characters."
+      />
+      <Chip
+        label={terms ? '✓ I accept the terms of use and privacy policy' : 'I accept the terms of use and privacy policy'}
+        selected={terms}
+        onPress={() => setTerms((t) => !t)}
+      />
+      <FormMessage text={error} />
+      <Button label={busy ? 'Creating account…' : 'Create account'} onPress={submit} disabled={busy} />
+      <Button label="Back to sign in" variant="ghost" onPress={onBack} />
+    </>
+  );
+}
+
+function PasswordResetForm({
+  step,
+  onStep,
+  onBack,
+}: {
+  step: 'forgot' | 'reset';
+  onStep: (mode: AuthMode) => void;
+  onBack: () => void;
+}) {
+  const { resetPassword } = useApp();
+  const [account, setAccount] = useState('');
+  const [username, setUsername] = useState('');
+  const [link, setLink] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const requestMail = async () => {
+    setError(null);
+    if (!account.trim()) return setError('Enter your username or email.');
+    setBusy(true);
+    try {
+      await requestPasswordReset(account);
+      setNotice('If the account exists, a mail with a reset link is on its way.');
+      if (!account.includes('@')) setUsername(account.trim());
+      onStep('reset');
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setBusy(false);
+  };
+
+  const submit = async () => {
+    setError(null);
+    // Accept the whole link from the mail (…/resetpassword/<username>/<token>) or just the code.
+    const fromLink = link.trim().match(/resetpassword\/([^/?#]+)\/([0-9a-f]+)/i);
+    const token = fromLink ? fromLink[2] : link.trim();
+    const name = fromLink ? decodeURIComponent(fromLink[1]) : username.trim();
+    if (!name || !token) return setError('Enter your username and the code from the mail.');
+    if (password.length < 8) return setError('Passwords need at least 8 characters.');
+    setBusy(true);
+    const res = await resetPassword(name, token, password);
+    setBusy(false);
+    if (!res.ok) setError(res.error || 'The password could not be changed.');
+  };
+
+  if (step === 'forgot') {
+    return (
+      <>
+        <Field label="Username or email" value={account} onChangeText={setAccount} autoCapitalize="none" />
+        <FormMessage text={error} />
+        <Button label={busy ? 'Sending…' : 'Send reset mail'} onPress={requestMail} disabled={busy} />
+        <Button label="I have a code already" variant="outline" onPress={() => onStep('reset')} />
+        <Button label="Back to sign in" variant="ghost" onPress={onBack} />
+      </>
+    );
+  }
+  return (
+    <>
+      <FormMessage text={notice} tone="success" />
+      <Field label="Username" value={username} onChangeText={setUsername} autoCapitalize="none" hint="Not needed when you paste the whole link." />
+      <Field
+        label="Reset link or code"
+        value={link}
+        onChangeText={setLink}
+        autoCapitalize="none"
+        autoCorrect={false}
+        hint="Paste the link from the mail. It works for three days, once."
+      />
+      <Field label="New password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
+      <FormMessage text={error} />
+      <Button label={busy ? 'Saving…' : 'Set password and sign in'} onPress={submit} disabled={busy} />
+      <Button label="Back to sign in" variant="ghost" onPress={onBack} />
+    </>
+  );
+}
 
 export function AuthScreen() {
   const { width } = useWindowDimensions();
@@ -33,6 +184,12 @@ export function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<AuthMode>('login');
+
+  const switchMode = (next: AuthMode) => {
+    setError(null);
+    setMode(next);
+  };
 
   const handleServerChange = (env: 'prod' | 'local') => {
     setServerEnv(env);
@@ -113,11 +270,11 @@ export function AuthScreen() {
       {/* Sign In Card */}
       <View style={[styles.formWrap, isDesktop && styles.formWrapDesktop]}>
         <View style={styles.formInner}>
-          <Text style={styles.formTitle}>Sign in</Text>
-          <Text style={styles.formSubtitle}>
-            Access your upcoming trips, host requests, and joined events.
-          </Text>
+          <Text style={styles.formTitle}>{TITLES[mode].title}</Text>
+          <Text style={styles.formSubtitle}>{TITLES[mode].sub}</Text>
 
+          {mode === 'login' ? (
+            <>
           <View style={styles.field}>
             <Text style={styles.label}>Username or email</Text>
             <TextInput
@@ -178,6 +335,24 @@ export function AuthScreen() {
               </>
             )}
           </Pressable>
+              <View style={styles.linkRow}>
+                <Pressable onPress={() => switchMode('forgot')} hitSlop={6}>
+                  <Text style={styles.link}>Forgot password?</Text>
+                </Pressable>
+                <Pressable onPress={() => switchMode('signup')} hitSlop={6}>
+                  <Text style={styles.link}>Create an account</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : mode === 'signup' ? (
+            <SignupForm onBack={() => switchMode('login')} />
+          ) : (
+            <PasswordResetForm
+              step={mode}
+              onStep={switchMode}
+              onBack={() => switchMode('login')}
+            />
+          )}
 
           <View style={styles.serverHint}>
             <SegmentedTabs
@@ -431,6 +606,15 @@ const styles = StyleSheet.create({
     color: colors.redText,
     fontSize: 12,
     fontWeight: '600',
+  },
+  linkRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  link: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.brand,
   },
   serverHint: {
     backgroundColor: colors.canvas,

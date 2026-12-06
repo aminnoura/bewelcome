@@ -1,5 +1,5 @@
 export type HostingStatus = 'yes' | 'maybe' | 'no';
-export type RequestStatus = 'pending' | 'accepted' | 'tentative' | 'declined';
+export type RequestStatus = 'pending' | 'accepted' | 'tentative' | 'declined' | 'cancelled';
 
 export type ScreenKey =
   | 'auth'
@@ -11,6 +11,10 @@ export type ScreenKey =
   | 'trips'
   | 'activities'
   | 'community'
+  | 'thread'
+  | 'newThread'
+  | 'newTrip'
+  | 'editProfile'
   | 'settings';
 
 export interface Member {
@@ -44,7 +48,7 @@ export interface TrustComment {
   fromInitials: string;
   fromColor: string;
   relation: string;
-  quality: 'Positive' | 'Neutral';
+  quality: 'Positive' | 'Neutral' | 'Negative';
   text: string;
   date: string;
 }
@@ -54,7 +58,7 @@ export interface TripLeg {
   city: string;
   country: string;
   dates: string;
-  status: 'confirmed' | 'need_host' | 'meetup';
+  status: 'confirmed' | 'need_host' | 'meetup' | 'planned';
   detail: string;
   hostsAvailable?: number;
   hostUsername?: string;
@@ -68,6 +72,7 @@ export interface Trip {
   travellers: number;
   isMine: boolean;
   travelerName?: string;
+  travelerAvatarUrl?: string;
   legs: TripLeg[];
 }
 
@@ -120,6 +125,19 @@ export interface ForumThread {
   replies: number;
   timeAgo: string;
   language: string;
+}
+
+export interface ForumPost {
+  id: number;
+  author: string;
+  initials: string;
+  color: string;
+  avatarUrl?: string;
+  body: string;
+  time: string;
+  writerId: number | null;
+  /** The author may still change it (until it is locked, 30 minutes after a reply). */
+  editable: boolean;
 }
 
 export interface CommunityGroup {

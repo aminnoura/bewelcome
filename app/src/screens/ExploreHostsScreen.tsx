@@ -16,6 +16,14 @@ import { useApp } from '../context/AppContext';
 import { breakpoints, colors, radii } from '../theme/tokens';
 import { HostingStatus, LocationSuggestion } from '../types/models';
 
+/** Pin centres, in the map drawing's 420×340 coordinates. */
+const MAP_PIN_POSITIONS = [
+  { x: 115, y: 92 },
+  { x: 255, y: 112 },
+  { x: 195, y: 215 },
+  { x: 325, y: 185 },
+];
+
 export function ExploreHostsScreen() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= breakpoints.desktop;
@@ -194,57 +202,50 @@ export function ExploreHostsScreen() {
 
         {/* Interactive Visual Map Panel */}
         <View style={[styles.mapWrap, isDesktop && { flex: 1 }]}>
-          <Svg viewBox="0 0 420 340" width="100%" height={isDesktop ? 420 : 240}>
-            <Rect width="420" height="340" fill="#ECEAE4" />
-            <Path d="M-10 115 Q120 75 230 135 T430 105" stroke="#BFDBFE" strokeWidth="18" fill="none" />
-            <Path
-              d="M50 0 L95 340 M205 0 L185 340 M335 0 L355 340 M0 65 L420 85 M0 205 L420 225"
-              stroke="#FFFFFF"
-              strokeWidth="5"
-            />
-            <Rect x="245" y="150" width="84" height="48" rx="12" fill="#D1FAE5" />
-            <Rect x="55" y="38" width="60" height="36" rx="10" fill="#D1FAE5" />
-            <SvgText x="168" y="128" fill="#64748B" fontSize="11" fontWeight="700">
-              EUROPE MAP
-            </SvgText>
+          {/* The map is a drawing; the pins are regular views on top of it, because press
+              handlers on SVG shapes warn on web (react-native-svg passes responder props to the DOM). */}
+          <View style={{ height: isDesktop ? 420 : 240 }}>
+            <Svg viewBox="0 0 420 340" width="100%" height="100%" preserveAspectRatio="none">
+              <Rect width="420" height="340" fill="#ECEAE4" />
+              <Path d="M-10 115 Q120 75 230 135 T430 105" stroke="#BFDBFE" strokeWidth="18" fill="none" />
+              <Path
+                d="M50 0 L95 340 M205 0 L185 340 M335 0 L355 340 M0 65 L420 85 M0 205 L420 225"
+                stroke="#FFFFFF"
+                strokeWidth="5"
+              />
+              <Rect x="245" y="150" width="84" height="48" rx="12" fill="#D1FAE5" />
+              <Rect x="55" y="38" width="60" height="36" rx="10" fill="#D1FAE5" />
+              <SvgText x="168" y="128" fill="#64748B" fontSize="11" fontWeight="700">
+                EUROPE MAP
+              </SvgText>
+            </Svg>
 
             {hosts.map((h, idx) => {
-              const positions = [
-                { x: 115, y: 92 },
-                { x: 255, y: 112 },
-                { x: 195, y: 215 },
-                { x: 325, y: 185 },
-              ];
-              const pos = positions[idx % positions.length];
+              const pos = MAP_PIN_POSITIONS[idx % MAP_PIN_POSITIONS.length];
               const isSel = h.id === focusedHost?.id;
               return (
-                <React.Fragment key={h.id}>
-                  <Rect
-                    x={pos.x - 32}
-                    y={pos.y - 15}
-                    width="64"
-                    height="30"
-                    rx="15"
-                    fill={isSel ? colors.ink : h.accommodation === 'yes' ? colors.green : colors.amber}
-                    stroke={isSel ? colors.brand : '#FFFFFF'}
-                    strokeWidth="2.5"
-                    onPress={() => setFocusedHostId(h.id)}
-                  />
-                  <SvgText
-                    x={pos.x}
-                    y={pos.y + 4}
-                    textAnchor="middle"
-                    fill="#FFFFFF"
-                    fontSize="10.5"
-                    fontWeight="700"
-                    onPress={() => setFocusedHostId(h.id)}
-                  >
+                <Pressable
+                  key={h.id}
+                  onPress={() => setFocusedHostId(h.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show ${h.name}`}
+                  style={[
+                    styles.mapPin,
+                    {
+                      left: `${(pos.x / 420) * 100}%`,
+                      top: `${(pos.y / 340) * 100}%`,
+                      backgroundColor: isSel ? colors.ink : h.accommodation === 'yes' ? colors.green : colors.amber,
+                      borderColor: isSel ? colors.brand : '#FFFFFF',
+                    },
+                  ]}
+                >
+                  <Text style={styles.mapPinText} numberOfLines={1}>
                     {h.name.split(' ')[0]}
-                  </SvgText>
-                </React.Fragment>
+                  </Text>
+                </Pressable>
               );
             })}
-          </Svg>
+          </View>
 
           {focusedHost && (
             <View style={styles.mapPreview}>
@@ -412,6 +413,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: '#ECEAE4',
+  },
+  mapPin: {
+    position: 'absolute',
+    width: 64,
+    height: 30,
+    marginLeft: -32,
+    marginTop: -15,
+    borderRadius: 15,
+    borderWidth: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  mapPinText: {
+    color: '#FFFFFF',
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   mapPreview: {
     backgroundColor: colors.surface,

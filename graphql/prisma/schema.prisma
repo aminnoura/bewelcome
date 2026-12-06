@@ -1,0 +1,1809 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// Full datamodel for the runtime GraphQL schema builder (src/schema/).
+generator datamodel {
+  provider = "node ./prisma/generators/datamodel.cjs"
+  output   = "../src/generated/datamodel.json"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model activity {
+  starts                            DateTime                            @db.DateTime(0)
+  ends                              DateTime                            @db.DateTime(0)
+  address                           String?                             @db.VarChar(320)
+  title                             String                              @db.VarChar(80)
+  description                       String                              @db.MediumText
+  status                            Int                                 @db.SmallInt
+  online                            Int?                                @db.SmallInt
+  created                           DateTime?                           @db.DateTime(0)
+  id                                Int                                 @id @default(autoincrement())
+  creator_id                        Int
+  location_id                       Int
+  member                            member                              @relation(fields: [creator_id], references: [id], onUpdate: Restrict, map: "FK_AC74095A61220EA6")
+  location                          location                            @relation(fields: [location_id], references: [geoname_id], onUpdate: Restrict, map: "FK_AC74095A64D218E")
+  activity_attendee                 activity_attendee[]
+  member_activity_notification_sent member_activity_notification_sent[]
+
+  @@index([creator_id], map: "IDX_AC74095A61220EA6")
+  @@index([location_id], map: "IDX_AC74095A64D218E")
+  @@index([created])
+}
+
+model activity_attendee {
+  organizer   Int      @db.SmallInt
+  status      Int      @db.SmallInt
+  comment     String   @db.VarChar(80)
+  id          Int      @id @default(autoincrement())
+  activity_id Int
+  attendee_id Int
+  activity    activity @relation(fields: [activity_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_B15A656981C06096")
+  member      member   @relation(fields: [attendee_id], references: [id], onUpdate: Restrict, map: "FK_B15A6569BCFD782A")
+
+  @@unique([activity_id, attendee_id], map: "activity_attendee_unique")
+  @@index([activity_id], map: "IDX_B15A656981C06096")
+  @@index([attendee_id], map: "IDX_B15A6569BCFD782A")
+}
+
+model address {
+  HouseNumber                         String?               @db.VarChar(255)
+  StreetName                          String?               @db.VarChar(255)
+  Zip                                 String?               @db.VarChar(255)
+  wheelChairAccessible                Int?                  @db.TinyInt
+  country_code                        String?               @db.VarChar(2)
+  region_code                         String?               @db.VarChar(32)
+  latitude                            Decimal?              @db.Decimal(10, 7)
+  longitude                           Decimal?              @db.Decimal(10, 7)
+  active                              Int?                  @db.TinyInt
+  id                                  Int                   @id @default(autoincrement())
+  member_id                           Int?
+  location                            Int?
+  location_address_locationTolocation location?             @relation("address_locationTolocation", fields: [location], references: [geoname_id], onDelete: Restrict, onUpdate: Restrict, map: "FK_D4E6F815E9E89CB")
+  member                              member?               @relation(fields: [member_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_D4E6F817597D3FE")
+  address_translation                 address_translation[]
+
+  @@index([location], map: "IDX_D4E6F815E9E89CB")
+  @@index([member_id], map: "IDX_D4E6F817597D3FE")
+  @@index([country_code, region_code, active, member_id], map: "address_country_region_idx")
+}
+
+model address_translation {
+  id        Int      @id @default(autoincrement())
+  locale    String   @db.VarChar(8)
+  field     String   @db.VarChar(32)
+  content   String?  @db.LongText
+  object_id Int?
+  address   address? @relation(fields: [object_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_A3A666A4232D562B")
+
+  @@unique([locale, object_id, field], map: "lookup_unique_idx")
+  @@index([object_id], map: "IDX_A3A666A4232D562B")
+}
+
+model broadcast {
+  Name                 String                 @db.Text
+  created              DateTime               @db.DateTime(0)
+  Status               String                 @db.VarChar(255)
+  Type                 String?                @db.VarChar(255)
+  EmailFrom            String?                @db.Text
+  id                   Int                    @id @default(autoincrement())
+  IdCreator            Int?
+  member               member?                @relation(fields: [IdCreator], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_9BF17CF52E4E0332")
+  broadcast_statistics broadcast_statistics?
+  broadcastmessages    broadcastmessages[]
+  newsletter_recipient newsletter_recipient[]
+
+  @@index([IdCreator], map: "IDX_9BF17CF52E4E0332")
+}
+
+model broadcast_statistics {
+  enqueued     Int       @default(0) @db.UnsignedInt
+  triggered    Int       @default(0) @db.UnsignedInt
+  sent         Int       @default(0) @db.UnsignedInt
+  failed       Int       @default(0) @db.UnsignedInt
+  updated      DateTime  @db.DateTime(0)
+  broadcast_id Int       @id
+  broadcast    broadcast @relation(fields: [broadcast_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_661EAA1C9C7E80E0")
+}
+
+model broadcastmessages {
+  Status                                      String    @db.VarChar(255)
+  updated                                     DateTime  @db.DateTime(0)
+  unsubscribe_key                             String?   @db.VarChar(64)
+  IdEnqueuer                                  Int?
+  IdBroadcast                                 Int
+  IdReceiver                                  Int
+  member_broadcastmessages_IdReceiverTomember member    @relation("broadcastmessages_IdReceiverTomember", fields: [IdReceiver], references: [id], onUpdate: Restrict, map: "FK_3F59625A2146A51D")
+  member_broadcastmessages_IdEnqueuerTomember member?   @relation("broadcastmessages_IdEnqueuerTomember", fields: [IdEnqueuer], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_3F59625A3351FC26")
+  broadcast                                   broadcast @relation(fields: [IdBroadcast], references: [id], onUpdate: Restrict, map: "FK_3F59625AE187D874")
+
+  @@id([IdBroadcast, IdReceiver])
+  @@index([IdReceiver], map: "IDX_3F59625A2146A51D")
+  @@index([IdEnqueuer], map: "IDX_3F59625A3351FC26")
+  @@index([IdBroadcast], map: "IDX_3F59625AE187D874")
+}
+
+model browser_push_notification {
+  id                                 Int                                  @id @default(autoincrement())
+  status                             String                               @db.VarChar(32)
+  type                               String                               @db.VarChar(32)
+  sender_username                    String?                              @db.VarChar(255)
+  url                                String                               @db.VarChar(2048)
+  last_error                         String?                              @db.VarChar(255)
+  attempts                           Int
+  created                            DateTime                             @db.DateTime(0)
+  updated                            DateTime?                            @db.DateTime(0)
+  member_id                          Int
+  member                             member                               @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_4903658B7597D3FE")
+  browser_push_notification_delivery browser_push_notification_delivery[]
+
+  @@index([member_id], map: "IDX_4903658B7597D3FE")
+  @@index([member_id, status, id], map: "idx_browser_push_notification_member_status")
+  @@index([status, created, id], map: "idx_browser_push_notification_status_created")
+}
+
+model browser_push_notification_delivery {
+  id                        Int                        @id @default(autoincrement())
+  status                    String                     @db.VarChar(32)
+  attempts                  Int
+  last_error                String?                    @db.VarChar(255)
+  created                   DateTime                   @db.DateTime(0)
+  updated                   DateTime?                  @db.DateTime(0)
+  notification_id           Int
+  subscription_id           Int?
+  browser_push_subscription browser_push_subscription? @relation(fields: [subscription_id], references: [id], onUpdate: Restrict, map: "FK_7CF5D8049A1887DC")
+  browser_push_notification browser_push_notification  @relation(fields: [notification_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_7CF5D804EF1A9D84")
+
+  @@index([notification_id], map: "IDX_7CF5D804EF1A9D84")
+  @@index([notification_id, status], map: "idx_browser_push_notification_delivery_notification_status")
+  @@index([subscription_id], map: "idx_browser_push_notification_delivery_subscription")
+}
+
+model browser_push_subscription {
+  id                                 Int                                  @id @default(autoincrement())
+  endpoint_hash                      String                               @unique(map: "uniq_browser_push_subscription_endpoint_hash") @db.VarChar(64)
+  endpoint                           String                               @db.LongText
+  public_key                         String                               @db.LongText
+  auth_token                         String                               @db.VarChar(255)
+  content_encoding                   String?                              @db.VarChar(32)
+  user_agent                         String?                              @db.VarChar(255)
+  last_seen                          DateTime?                            @db.DateTime(0)
+  last_error                         String?                              @db.VarChar(255)
+  created                            DateTime                             @db.DateTime(0)
+  updated                            DateTime?                            @db.DateTime(0)
+  member_id                          Int
+  browser_push_notification_delivery browser_push_notification_delivery[]
+  member                             member                               @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_559177927597D3FE")
+
+  @@index([member_id], map: "idx_browser_push_subscription_member")
+}
+
+model comment {
+  relations                             String           @db.VarChar(87)
+  quality                               String           @db.VarChar(8)
+  comment                               String           @db.Text
+  updated                               DateTime?        @db.DateTime(0)
+  created                               DateTime         @db.DateTime(0)
+  admin_action                          String           @db.VarChar(21)
+  show_to_other_members                 Int              @db.TinyInt
+  allow_edit                            Int              @db.TinyInt
+  id                                    Int              @id @default(autoincrement())
+  to_member_id                          Int?
+  from_member_id                        Int?
+  member_comment_to_member_idTomember   member?          @relation("comment_to_member_idTomember", fields: [to_member_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_9474526C4434048F")
+  member_comment_from_member_idTomember member?          @relation("comment_from_member_idTomember", fields: [from_member_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_9474526C650B4644")
+  comment_report                        comment_report[]
+
+  @@index([to_member_id], map: "IDX_9474526C4434048F")
+  @@index([from_member_id], map: "IDX_9474526C650B4644")
+}
+
+model comment_report {
+  id          Int      @id @default(autoincrement())
+  created     DateTime @db.DateTime(0)
+  text        String   @db.LongText
+  comment_id  Int
+  reporter_id Int
+  member      member   @relation(fields: [reporter_id], references: [id], onUpdate: Restrict, map: "FK_E3C2F96E1CFE6F5")
+  comment     comment  @relation(fields: [comment_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_E3C2F96F8697D13")
+
+  @@index([reporter_id], map: "IDX_E3C2F96E1CFE6F5")
+  @@index([comment_id], map: "IDX_E3C2F96F8697D13")
+}
+
+model comments {
+  Relations                            String    @db.VarChar(136)
+  Quality                              String    @db.VarChar(8)
+  TextFree                             String    @db.Text
+  TextWhere                            String    @db.Text
+  updated                              DateTime? @db.DateTime(0)
+  created                              DateTime  @db.DateTime(0)
+  AdminAction                          String    @db.VarChar(21)
+  DisplayableInCommentOfTheMonth       String    @db.VarChar(255)
+  DisplayInPublic                      Int       @db.TinyInt
+  AllowEdit                            Int       @db.TinyInt
+  id                                   Int       @id @default(autoincrement())
+  IdToMember                           Int?
+  IdFromMember                         Int?
+  member_comments_IdFromMemberTomember member?   @relation("comments_IdFromMemberTomember", fields: [IdFromMember], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_5F9E962A5EC3F3DF")
+  member_comments_IdToMemberTomember   member?   @relation("comments_IdToMemberTomember", fields: [IdToMember], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_5F9E962AEAB20B69")
+
+  @@index([IdFromMember], map: "IDX_5F9E962A5EC3F3DF")
+  @@index([IdToMember], map: "IDX_5F9E962AEAB20B69")
+}
+
+model community_news {
+  title                                    String                   @db.VarChar(255)
+  text                                     String                   @db.Text
+  public                                   Int                      @db.TinyInt
+  created_at                               DateTime?                @db.DateTime(0)
+  updated_at                               DateTime?                @db.DateTime(0)
+  id                                       Int                      @id @default(autoincrement())
+  created_by                               Int?
+  updated_by                               Int?
+  member_community_news_updated_byTomember member?                  @relation("community_news_updated_byTomember", fields: [updated_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_DC82739A16FE72E1")
+  member_community_news_created_byTomember member?                  @relation("community_news_created_byTomember", fields: [created_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_DC82739ADE12AB56")
+  community_news_comment                   community_news_comment[]
+
+  @@index([updated_by], map: "IDX_DC82739A16FE72E1")
+  @@index([created_by], map: "IDX_DC82739ADE12AB56")
+}
+
+model community_news_comment {
+  created                       DateTime                        @db.DateTime(0)
+  title                         String                          @db.VarChar(75)
+  text                          String                          @db.LongText
+  id                            Int                             @id @default(autoincrement())
+  deleted                       DateTime?                       @db.DateTime(0)
+  community_news_id             Int?
+  author_id                     Int
+  parent_id                     Int?
+  community_news_comment        community_news_comment?         @relation("community_news_commentTocommunity_news_comment", fields: [parent_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_9C81F615727ACA70")
+  other_community_news_comment  community_news_comment[]        @relation("community_news_commentTocommunity_news_comment")
+  community_news                community_news?                 @relation(fields: [community_news_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_9C81F615916130F3")
+  member                        member                          @relation(fields: [author_id], references: [id], onUpdate: Restrict, map: "FK_9C81F615F675F31B")
+  community_news_comment_report community_news_comment_report[]
+
+  @@index([parent_id], map: "IDX_9C81F615727ACA70")
+  @@index([community_news_id], map: "IDX_9C81F615916130F3")
+  @@index([author_id], map: "IDX_9C81F615F675F31B")
+}
+
+model community_news_comment_report {
+  id                     Int                    @id @default(autoincrement())
+  created                DateTime               @db.DateTime(0)
+  reason                 String                 @db.VarChar(20)
+  note                   String?                @db.LongText
+  comment_id             Int
+  reporter_id            Int
+  member                 member                 @relation(fields: [reporter_id], references: [id], onUpdate: Restrict, map: "FK_B0211E54E1CFE6F5")
+  community_news_comment community_news_comment @relation(fields: [comment_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_B0211E54F8697D13")
+
+  @@unique([comment_id, reporter_id], map: "UNIQ_CNCR_COMMENT_REPORTER")
+  @@index([reporter_id], map: "IDX_B0211E54E1CFE6F5")
+  @@index([comment_id], map: "IDX_B0211E54F8697D13")
+}
+
+model doctrine_migration_versions {
+  version        String    @id
+  executed_at    DateTime? @db.DateTime(0)
+  execution_time Int?
+}
+
+model donation {
+  id               Int       @id @default(autoincrement())
+  email            String    @db.VarChar(255)
+  status_private   String    @db.VarChar(20)
+  created          DateTime  @db.DateTime(0)
+  amount           Decimal   @db.Decimal(10, 2)
+  money            String    @db.VarChar(10)
+  name_given       String    @db.VarChar(255)
+  reference_paypal String    @db.VarChar(255)
+  member_comment   String    @db.LongText
+  system_comment   String    @db.LongText
+  donor_id         Int?
+  country_id       Int?
+  member           member?   @relation(fields: [donor_id], references: [id], onUpdate: Restrict, map: "FK_31E581A03DD7B7A7")
+  location         location? @relation(fields: [country_id], references: [geoname_id], onDelete: Restrict, onUpdate: Restrict, map: "FK_31E581A0F92F3E70")
+
+  @@index([donor_id], map: "IDX_31E581A03DD7B7A7")
+  @@index([country_id], map: "IDX_31E581A0F92F3E70")
+  @@index([created])
+}
+
+model donations {
+  Email           String    @db.TinyText
+  StatusPrivate   String    @db.VarChar(255)
+  created         DateTime  @db.DateTime(0)
+  Amount          Decimal   @db.Decimal(10, 2)
+  Money           String    @db.VarChar(10)
+  namegiven       String    @db.Text
+  referencepaypal String    @db.Text
+  membercomment   String    @db.Text
+  SystemComment   String    @db.Text
+  id              Int       @id @default(autoincrement())
+  IdMember        Int?
+  IdCountry       Int?
+  location        location? @relation(fields: [IdCountry], references: [geoname_id], onDelete: Restrict, onUpdate: Restrict, map: "FK_CDE98962C13B2037")
+  member          member?   @relation(fields: [IdMember], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_CDE98962EA8330B4")
+
+  @@index([IdCountry], map: "IDX_CDE98962C13B2037")
+  @@index([IdMember], map: "IDX_CDE98962EA8330B4")
+}
+
+model ewiki {
+  content      String @db.MediumText
+  author       String @db.VarChar(100)
+  created      Int?
+  lastmodified Int?
+  pagename     String @db.VarChar(160)
+  version      Int
+
+  @@id([pagename, version])
+}
+
+model ext_translations {
+  id           Int     @id @default(autoincrement())
+  locale       String  @db.VarChar(8)
+  object_class String
+  field        String  @db.VarChar(32)
+  foreign_key  String  @db.VarChar(64)
+  content      String? @db.LongText
+
+  @@unique([foreign_key, locale, object_class, field], map: "lookup_unique_idx")
+}
+
+model faq {
+  QandA         String         @db.VarChar(255)
+  updated       DateTime?      @db.DateTime(0)
+  created       DateTime       @db.DateTime(0)
+  Active        String         @db.VarChar(255)
+  SortOrder     Int
+  id            Int            @id @default(autoincrement())
+  IdCategory    Int?
+  faqcategories faqcategories? @relation(fields: [IdCategory], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_E8FF75CC1AB2304A")
+
+  @@index([IdCategory], map: "IdCategory")
+}
+
+model faqcategories {
+  description String    @db.VarChar(255)
+  SortOrder   Int
+  updated     DateTime? @db.DateTime(0)
+  created     DateTime  @db.DateTime(0)
+  id          Int       @id @default(autoincrement())
+  faq         faq[]
+}
+
+model feedback {
+  updated                              DateTime            @db.DateTime(0)
+  created                              DateTime            @db.DateTime(0)
+  discussion                           String              @db.Text
+  id                                   Int                 @id @default(autoincrement())
+  author_id                            Int?
+  language                             String              @db.VarChar(16)
+  category_id                          Int?
+  feedbackcategories                   feedbackcategories? @relation(fields: [category_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_D229445812469DE2")
+  language_feedback_languageTolanguage language            @relation("feedback_languageTolanguage", fields: [language], references: [ShortCode], onUpdate: Restrict, map: "FK_D2294458D4DB71B5")
+  member                               member?             @relation(fields: [author_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_D2294458F675F31B")
+
+  @@index([category_id], map: "IDX_D229445812469DE2")
+  @@index([language], map: "IDX_D2294458D4DB71B5")
+  @@index([author_id], map: "IDX_D2294458F675F31B")
+}
+
+model feedbackcategories {
+  Name                String     @db.TinyText
+  CategoryDescription String     @db.TinyText
+  created             DateTime   @db.DateTime(0)
+  EmailToNotify       String     @db.Text
+  IdVolunteer         Int
+  sortOrder           Int
+  visible             Int
+  id                  Int        @id @default(autoincrement())
+  feedback            feedback[]
+}
+
+model flags {
+  Name         String         @db.TinyText
+  Description  String         @db.Text
+  Relevance    Int
+  id           Int            @id @default(autoincrement())
+  created      DateTime       @db.DateTime(0)
+  updated      DateTime?      @db.DateTime(0)
+  flagsmembers flagsmembers[]
+}
+
+model flagsmembers {
+  Level    Int
+  Scope    String    @db.TinyText
+  Comment  String    @db.Text
+  id       Int       @id @default(autoincrement())
+  created  DateTime  @db.DateTime(0)
+  updated  DateTime? @db.DateTime(0)
+  IdMember Int
+  IdFlag   Int
+  flags    flags     @relation(fields: [IdFlag], references: [id], onUpdate: Restrict, map: "FK_1A4013A9A5A5B032")
+  member   member    @relation(fields: [IdMember], references: [id], onUpdate: Restrict, map: "FK_1A4013A9EA8330B4")
+
+  @@index([IdFlag], map: "IDX_1A4013A9A5A5B032")
+  @@index([IdMember], map: "IDX_1A4013A9EA8330B4")
+  @@index([IdMember, IdFlag], map: "flagsmembers_members")
+}
+
+model forum_post {
+  id                                                 Int                       @id @default(autoincrement())
+  PostVisibility                                     String                    @db.VarChar(13)
+  create_time                                        DateTime                  @db.DateTime(0)
+  message                                            String                    @db.MediumText
+  IdContent                                          Int
+  OwnerCanStillEdit                                  String                    @db.VarChar(3)
+  last_edittime                                      DateTime?                 @db.DateTime(0)
+  last_editorid                                      Int?
+  edit_count                                         Int                       @db.TinyInt
+  PostDeleted                                        String                    @db.VarChar(10)
+  threadid                                           Int?
+  IdWriter                                           Int?
+  ShortCode                                          String                    @db.VarChar(16)
+  language                                           language                  @relation(fields: [ShortCode], references: [ShortCode], onUpdate: Restrict, map: "FK_996BCC5A6FFD4460")
+  forum_thread_forum_post_threadidToforum_thread     forum_thread?             @relation("forum_post_threadidToforum_thread", fields: [threadid], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_996BCC5AD0FD9043")
+  member                                             member?                   @relation(fields: [IdWriter], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_996BCC5ADC7124E")
+  forum_post_notification                            forum_post_notification[]
+  forum_post_translation                             forum_post_translation[]
+  forum_thread_forum_thread_first_postidToforum_post forum_thread?             @relation("forum_thread_first_postidToforum_post")
+  forum_thread_forum_thread_last_postidToforum_post  forum_thread?             @relation("forum_thread_last_postidToforum_post")
+  posts_notificationqueue                            posts_notificationqueue[]
+
+  @@index([ShortCode], map: "IDX_996BCC5A6FFD4460")
+  @@index([IdWriter], map: "IdWriter")
+  @@index([PostDeleted], map: "PostDeleted")
+  @@index([PostVisibility], map: "PostVisibility")
+  @@index([create_time], map: "create_time")
+  @@index([last_editorid], map: "last_editorid")
+  @@index([threadid], map: "threadid")
+}
+
+model forum_post_notification {
+  id                 Int        @id @default(autoincrement())
+  status             String     @db.VarChar(16)
+  type               String     @db.VarChar(32)
+  subscription_id    Int
+  subscription_table String     @db.VarChar(64)
+  message_id         String?    @unique(map: "forum_post_notification_message_id_unique") @db.VarChar(255)
+  created            DateTime   @db.DateTime(0)
+  updated            DateTime?  @db.DateTime(0)
+  receiver_id        Int
+  post_id            Int
+  forum_post         forum_post @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_CD3F62FA4B89032C")
+  member             member     @relation(fields: [receiver_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_CD3F62FACD53EDB6")
+
+  @@index([post_id], map: "IDX_CD3F62FA4B89032C")
+  @@index([receiver_id], map: "IDX_CD3F62FACD53EDB6")
+  @@index([status, created], map: "forum_post_notification_status_idx")
+}
+
+model forum_post_translation {
+  id            Int         @id @default(autoincrement())
+  locale        String      @db.VarChar(8)
+  field         String      @db.VarChar(32)
+  content       String?     @db.LongText
+  created_at    DateTime?   @db.DateTime(0)
+  updated_at    DateTime?   @db.DateTime(0)
+  object_id     Int?
+  translator_id Int?
+  forum_post    forum_post? @relation(fields: [object_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_D81AF0A9232D562B")
+  member        member?     @relation(fields: [translator_id], references: [id], onUpdate: Restrict, map: "FK_D81AF0A95370E40B")
+
+  @@unique([locale, object_id, field], map: "lookup_unique_idx")
+  @@index([object_id], map: "IDX_D81AF0A9232D562B")
+  @@index([translator_id], map: "IDX_D81AF0A95370E40B")
+}
+
+model forum_thread {
+  id                                               Int                          @id @default(autoincrement())
+  expiredate                                       DateTime?                    @db.DateTime(0)
+  IdTitle                                          Int
+  title                                            String                       @db.VarChar(255)
+  replies                                          Int
+  views                                            Int
+  stickyvalue                                      Int
+  ThreadVisibility                                 String                       @db.VarChar(13)
+  WhoCanReply                                      String                       @db.VarChar(16)
+  ThreadDeleted                                    String                       @db.VarChar(10)
+  first_postid                                     Int                          @unique(map: "UNIQ_298F7F5295E45CB7")
+  last_postid                                      Int                          @unique(map: "UNIQ_298F7F52FF177475")
+  ShortCode                                        String                       @db.VarChar(16)
+  IdGroup                                          Int
+  forum_post_forum_post_threadidToforum_thread     forum_post[]                 @relation("forum_post_threadidToforum_thread")
+  language                                         language                     @relation(fields: [ShortCode], references: [ShortCode], onUpdate: Restrict, map: "FK_298F7F526FFD4460")
+  forum_post_forum_thread_first_postidToforum_post forum_post                   @relation("forum_thread_first_postidToforum_post", fields: [first_postid], references: [id], onUpdate: Restrict, map: "FK_298F7F5295E45CB7")
+  group                                            group                        @relation(fields: [IdGroup], references: [id], onUpdate: Restrict, map: "FK_298F7F52B5B93E44")
+  forum_post_forum_thread_last_postidToforum_post  forum_post                   @relation("forum_thread_last_postidToforum_post", fields: [last_postid], references: [id], onUpdate: Restrict, map: "FK_298F7F52FF177475")
+  forum_thread_translation                         forum_thread_translation[]
+  members_threads_subscribed                       members_threads_subscribed[]
+
+  @@index([ShortCode], map: "IDX_298F7F526FFD4460")
+  @@index([IdGroup], map: "IdGroup")
+  @@index([ThreadDeleted], map: "ThreadDeleted")
+  @@index([ThreadVisibility], map: "ThreadVisibility")
+  @@index([first_postid], map: "first_postid")
+  @@index([last_postid], map: "last_postid")
+}
+
+model forum_thread_translation {
+  id            Int           @id @default(autoincrement())
+  locale        String        @db.VarChar(8)
+  field         String        @db.VarChar(32)
+  content       String?       @db.LongText
+  created_at    DateTime?     @db.DateTime(0)
+  updated_at    DateTime?     @db.DateTime(0)
+  object_id     Int?
+  translator_id Int?
+  forum_thread  forum_thread? @relation(fields: [object_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_6E12F343232D562B")
+  member        member?       @relation(fields: [translator_id], references: [id], onUpdate: Restrict, map: "FK_6E12F3435370E40B")
+
+  @@unique([locale, object_id, field], map: "lookup_unique_idx")
+  @@index([object_id], map: "IDX_6E12F343232D562B")
+  @@index([translator_id], map: "IDX_6E12F3435370E40B")
+}
+
+model friend {
+  created                            DateTime  @db.DateTime(0)
+  updated                            DateTime? @db.DateTime(0)
+  confirmed                          DateTime? @db.DateTime(0)
+  left_id                            Int
+  right_id                           Int
+  requester_id                       Int
+  member_friend_right_idTomember     member    @relation("friend_right_idTomember", fields: [right_id], references: [id], onUpdate: Restrict, map: "FK_55EEAC6154976835")
+  member_friend_left_idTomember      member    @relation("friend_left_idTomember", fields: [left_id], references: [id], onUpdate: Restrict, map: "FK_55EEAC61E26CCE02")
+  member_friend_requester_idTomember member    @relation("friend_requester_idTomember", fields: [requester_id], references: [id], onUpdate: Restrict, map: "FK_55EEAC61ED442CF4")
+
+  @@id([left_id, right_id])
+  @@index([right_id], map: "IDX_55EEAC6154976835")
+  @@index([left_id], map: "IDX_55EEAC61E26CCE02")
+  @@index([requester_id], map: "idx_friend_requester")
+}
+
+model gallery {
+  flags                    Bytes                      @db.Blob
+  title                    String                     @db.VarChar(255)
+  text                     String                     @db.MediumText
+  id                       Int                        @id @default(autoincrement())
+  user_id_foreign          Int?
+  member                   member?                    @relation(fields: [user_id_foreign], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_472B783ABD0881BC")
+  gallery_items_to_gallery gallery_items_to_gallery[]
+
+  @@index([user_id_foreign], map: "gallery_user_id_foreign")
+}
+
+model gallery_comments {
+  gallery_id_foreign       Int
+  created                  DateTime      @db.DateTime(0)
+  title                    String        @db.VarChar(75)
+  text                     String        @db.MediumText
+  id                       Int           @id @default(autoincrement())
+  gallery_items_id_foreign Int           @unique(map: "UNIQ_6A134491F858910A")
+  user_id_foreign          Int?
+  member                   member?       @relation(fields: [user_id_foreign], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_6A134491BD0881BC")
+  gallery_items            gallery_items @relation(fields: [gallery_items_id_foreign], references: [id], onUpdate: Restrict, map: "FK_6A134491F858910A")
+
+  @@index([gallery_items_id_foreign], map: "gallery_comments_blog_id_foreign")
+  @@index([user_id_foreign], map: "gallery_comments_user_id_foreign")
+}
+
+model gallery_items {
+  file                     String                     @db.VarChar(48)
+  original                 String                     @db.VarChar(255)
+  flags                    Bytes                      @db.Blob
+  mimetype                 String                     @db.VarChar(75)
+  width                    Int
+  height                   Int
+  title                    String                     @db.VarChar(255)
+  created                  DateTime                   @db.DateTime(0)
+  description              String                     @db.Text
+  id                       Int                        @id @default(autoincrement())
+  user_id_foreign          Int?
+  gallery_comments         gallery_comments?
+  member                   member?                    @relation(fields: [user_id_foreign], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_583396EBD0881BC")
+  gallery_items_to_gallery gallery_items_to_gallery[]
+
+  @@index([file], map: "gallery_items_file")
+  @@index([user_id_foreign], map: "gallery_items_user_id_foreign")
+}
+
+model gallery_items_to_gallery {
+  gallery_id_foreign Int
+  item_id_foreign    Int
+  gallery            gallery       @relation(fields: [gallery_id_foreign], references: [id], onUpdate: Restrict, map: "FK_2B8493957583B656")
+  gallery_items      gallery_items @relation(fields: [item_id_foreign], references: [id], onUpdate: Restrict, map: "FK_2B849395A7DE6F5A")
+
+  @@id([gallery_id_foreign, item_id_foreign])
+  @@index([gallery_id_foreign], map: "IDX_2B8493957583B656")
+  @@index([item_id_foreign], map: "IDX_2B849395A7DE6F5A")
+}
+
+model group {
+  name                                            String                      @db.VarChar(100)
+  type                                            String                      @db.VarChar(14)
+  created                                         DateTime                    @db.DateTime(0)
+  picture                                         String                      @default("") @db.VarChar(255)
+  members_only                                    Int                         @default(0) @db.TinyInt
+  approved                                        Int                         @default(0) @db.SmallInt
+  id                                              Int                         @id @default(autoincrement())
+  location_id                                     Int?
+  forum_thread                                    forum_thread[]
+  location                                        location?                   @relation(fields: [location_id], references: [geoname_id], onUpdate: Restrict, map: "FK_6DC044C564D218E")
+  group_category_group                            group_category_group[]
+  group_membership                                group_membership[]
+  group_translation                               group_translation[]
+  groups_related_groups_related_related_idTogroup groups_related[]            @relation("groups_related_related_idTogroup")
+  groups_related_groups_related_group_idTogroup   groups_related[]            @relation("groups_related_group_idTogroup")
+  poll_group                                      poll_group[]
+  polls_list_allowed_groups                       polls_list_allowed_groups[]
+
+  @@index([location_id], map: "IDX_6DC044C564D218E")
+}
+
+model group_category {
+  id                         Int                          @id @default(autoincrement())
+  created                    DateTime                     @db.DateTime(0)
+  icon                       String?                      @db.VarChar(40)
+  keywords                   String?                      @db.LongText
+  group_category_group       group_category_group[]
+  group_category_translation group_category_translation[]
+}
+
+model group_category_group {
+  group_id          Int
+  group_category_id Int
+  group_category    group_category @relation(fields: [group_category_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_1D7EC2FE37FE8223")
+  group             group          @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_1D7EC2FEFE54D947")
+
+  @@id([group_id, group_category_id])
+  @@index([group_category_id], map: "IDX_1D7EC2FE37FE8223")
+  @@index([group_id], map: "IDX_1D7EC2FEFE54D947")
+}
+
+model group_category_translation {
+  id             Int             @id @default(autoincrement())
+  locale         String          @db.VarChar(8)
+  field          String          @db.VarChar(32)
+  content        String?         @db.LongText
+  object_id      Int?
+  group_category group_category? @relation(fields: [object_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_4D2EA6CA232D562B")
+
+  @@unique([locale, object_id, field], map: "lookup_unique_idx")
+  @@index([object_id], map: "IDX_4D2EA6CA232D562B")
+}
+
+model group_membership {
+  id                    Int      @id @default(autoincrement())
+  status                String   @db.VarChar(10)
+  comment               String?  @db.LongText
+  notifications_enabled Int      @default(1) @db.TinyInt
+  shown_on_profile      Int      @default(1) @db.TinyInt
+  welcome_notice_sent   Int      @default(0) @db.TinyInt
+  created               DateTime @db.DateTime(0)
+  updated               DateTime @db.DateTime(0)
+  member_id             Int
+  group_id              Int
+  member                member   @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_5132B3377597D3FE")
+  group                 group    @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_5132B337FE54D947")
+
+  @@unique([member_id, group_id], map: "group_membership_unique")
+  @@index([member_id], map: "IDX_5132B3377597D3FE")
+  @@index([group_id], map: "IDX_5132B337FE54D947")
+}
+
+model group_translation {
+  id            Int       @id @default(autoincrement())
+  locale        String    @db.VarChar(8)
+  field         String    @db.VarChar(32)
+  content       String?   @db.LongText
+  created_at    DateTime? @db.DateTime(0)
+  updated_at    DateTime? @db.DateTime(0)
+  object_id     Int?
+  translator_id Int?
+  group         group?    @relation(fields: [object_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_91D15AAE232D562B")
+  member        member?   @relation(fields: [translator_id], references: [id], onUpdate: Restrict, map: "FK_91D15AAE5370E40B")
+
+  @@unique([locale, object_id, field], map: "lookup_unique_idx")
+  @@index([object_id], map: "IDX_91D15AAE232D562B")
+  @@index([translator_id], map: "IDX_91D15AAE5370E40B")
+}
+
+model groups {
+  id                 Int      @id @default(autoincrement())
+  HasMembers         String   @default("HasMember") @db.VarChar(12)
+  Name               String   @db.VarChar(50)
+  Type               String   @db.VarChar(14)
+  created            DateTime @db.DateTime(0)
+  NbChilds           Int      @default(0)
+  Picture            String   @db.LongText
+  MoreInfo           String   @db.LongText
+  DisplayedOnProfile String   @default("Yes") @db.VarChar(3)
+  IdDescription      Int?
+  VisiblePosts       String   @default("yes") @db.VarChar(3)
+  VisibleComments    String   @default("no") @db.VarChar(3)
+  approved           Int      @db.SmallInt
+}
+
+model groups_related {
+  id                                      Int      @id @default(autoincrement())
+  ts                                      DateTime @default(now()) @db.DateTime(0)
+  group_id                                Int
+  related_id                              Int
+  addedby                                 Int?
+  deletedby                               Int?
+  group_groups_related_related_idTogroup  group    @relation("groups_related_related_idTogroup", fields: [related_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_79EAAC254162C001")
+  member_groups_related_deletedbyTomember member?  @relation("groups_related_deletedbyTomember", fields: [deletedby], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_79EAAC255AC430DE")
+  member_groups_related_addedbyTomember   member?  @relation("groups_related_addedbyTomember", fields: [addedby], references: [id], onUpdate: Restrict, map: "FK_79EAAC25724EA09E")
+  group_groups_related_group_idTogroup    group    @relation("groups_related_group_idTogroup", fields: [group_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_79EAAC25FE54D947")
+
+  @@index([related_id], map: "IDX_79EAAC254162C001")
+  @@index([deletedby], map: "IDX_79EAAC255AC430DE")
+  @@index([addedby], map: "IDX_79EAAC25724EA09E")
+  @@index([group_id], map: "IDX_79EAAC25FE54D947")
+}
+
+model language {
+  Name                                                           String                  @db.TinyText
+  ShortCode                                                      String                  @id @db.VarChar(16)
+  IsWrittenLanguage                                              Int                     @db.TinyInt
+  IsSpokenLanguage                                               Int                     @db.TinyInt
+  IsSignLanguage                                                 Int                     @db.TinyInt
+  feedback_feedback_languageTolanguage                           feedback[]              @relation("feedback_languageTolanguage")
+  forum_post                                                     forum_post[]
+  forum_thread                                                   forum_thread[]
+  member_language_level_member_language_level_languageTolanguage member_language_level[] @relation("member_language_level_languageTolanguage")
+  translations                                                   translations[]
+  word                                                           word[]
+}
+
+model languages {
+  Name              String @db.TinyText
+  ShortCode         String @unique(map: "ShortCode") @db.VarChar(16)
+  IsWrittenLanguage Int    @db.TinyInt
+  IsSpokenLanguage  Int    @db.TinyInt
+  IsSignLanguage    Int    @db.TinyInt
+  id                Int    @id @default(autoincrement())
+}
+
+model leg {
+  arrival                      DateTime                       @db.Date
+  departure                    DateTime                       @db.Date
+  options                      String?                        @db.VarChar(34)
+  removed                      DateTime?                      @db.DateTime(0)
+  id                           Int                            @id @default(autoincrement())
+  location_id                  Int
+  invited_by_id                Int?
+  trip_id                      Int
+  location                     location                       @relation(fields: [location_id], references: [geoname_id], onUpdate: Restrict, map: "FK_75D0804F64D218E")
+  trip                         trip                           @relation(fields: [trip_id], references: [id], onUpdate: Restrict, map: "FK_75D0804FA5BC2E0E")
+  member                       member?                        @relation(fields: [invited_by_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_75D0804FA7B4A7E3")
+  member_leg_hidden            member_leg_hidden[]
+  member_leg_notification_sent member_leg_notification_sent[]
+  request                      request[]
+
+  @@index([location_id], map: "IDX_75D0804F64D218E")
+  @@index([trip_id], map: "IDX_75D0804FA5BC2E0E")
+  @@index([invited_by_id], map: "IDX_75D0804FA7B4A7E3")
+}
+
+model location {
+  name                                      String?                @db.VarChar(200)
+  coordinates                               Unsupported("point")
+  feature_class                             String?                @db.VarChar(1)
+  feature_code                              String?                @db.VarChar(10)
+  country_id                                String?                @db.VarChar(255)
+  admin_1_id                                String?                @db.VarChar(255)
+  admin_2_id                                String?                @db.VarChar(255)
+  admin_3_id                                String?                @db.VarChar(255)
+  admin_4_id                                String?                @db.VarChar(255)
+  population                                BigInt?
+  moddate                                   DateTime?              @db.Date
+  geoname_id                                Int                    @id
+  country                                   Int?
+  admin1                                    Int?
+  admin2                                    Int?
+  admin3                                    Int?
+  admin4                                    Int?
+  activity                                  activity[]
+  address_address_locationTolocation        address[]              @relation("address_locationTolocation")
+  donation                                  donation[]
+  donations                                 donations[]
+  group                                     group[]
+  leg                                       leg[]
+  location_location_admin1Tolocation        location?              @relation("location_admin1Tolocation", fields: [admin1], references: [geoname_id], onDelete: Restrict, onUpdate: Restrict, map: "FK_5E9E89CB3A3235B3")
+  other_location_location_admin1Tolocation  location[]             @relation("location_admin1Tolocation")
+  location_location_admin4Tolocation        location?              @relation("location_admin4Tolocation", fields: [admin4], references: [geoname_id], onDelete: Restrict, onUpdate: Restrict, map: "FK_5E9E89CB4A58C13C")
+  other_location_location_admin4Tolocation  location[]             @relation("location_admin4Tolocation")
+  location_location_countryTolocation       location?              @relation("location_countryTolocation", fields: [country], references: [geoname_id], onDelete: Restrict, onUpdate: Restrict, map: "FK_5E9E89CB5373C966")
+  other_location_location_countryTolocation location[]             @relation("location_countryTolocation")
+  location_location_admin2Tolocation        location?              @relation("location_admin2Tolocation", fields: [admin2], references: [geoname_id], onDelete: Restrict, onUpdate: Restrict, map: "FK_5E9E89CBA33B6409")
+  other_location_location_admin2Tolocation  location[]             @relation("location_admin2Tolocation")
+  location_location_admin3Tolocation        location?              @relation("location_admin3Tolocation", fields: [admin3], references: [geoname_id], onDelete: Restrict, onUpdate: Restrict, map: "FK_5E9E89CBD43C549F")
+  other_location_location_admin3Tolocation  location[]             @relation("location_admin3Tolocation")
+  location_translation                      location_translation[]
+  sub_trips_sub_trips_locationTolocation    sub_trips[]            @relation("sub_trips_locationTolocation")
+
+  @@index([feature_class], map: "IDX_5E9E89CB24151396")
+  @@index([feature_code], map: "IDX_5E9E89CB253FBFEB")
+  @@index([admin1], map: "IDX_5E9E89CB3A3235B3")
+  @@index([admin4], map: "IDX_5E9E89CB4A58C13C")
+  @@index([country], map: "IDX_5E9E89CB5373C966")
+  @@index([name], map: "IDX_5E9E89CB5E237E06")
+  @@index([admin_3_id], map: "IDX_5E9E89CB7AC31691")
+  @@index([coordinates(length: 32)], map: "IDX_5E9E89CB9816D676")
+  @@index([admin2], map: "IDX_5E9E89CBA33B6409")
+  @@index([admin_2_id], map: "IDX_5E9E89CBC27F71F4")
+  @@index([admin_1_id], map: "IDX_5E9E89CBD0CADE1A")
+  @@index([admin3], map: "IDX_5E9E89CBD43C549F")
+  @@index([admin_4_id], map: "IDX_5E9E89CBE7142E28")
+  @@index([country_id], map: "IDX_5E9E89CBF92F3E70")
+  @@index([country_id, geoname_id], map: "IDX_5E9E89CBF92F3E7023F5422B")
+  @@index([country_id, admin_1_id, admin_2_id], map: "IDX_5E9E89CBF92F3E70D0CADE1AC27F71F4")
+}
+
+model location_translation {
+  id        Int       @id @default(autoincrement())
+  locale    String    @db.VarChar(8)
+  field     String    @db.VarChar(32)
+  content   String?   @db.LongText
+  object_id Int?
+  location  location? @relation(fields: [object_id], references: [geoname_id], onDelete: Cascade, onUpdate: Restrict, map: "FK_A2BCA22B232D562B")
+
+  @@unique([locale, object_id, field], map: "lookup_unique_idx")
+  @@index([object_id], map: "IDX_A2BCA22B232D562B")
+}
+
+model log {
+  id        Int      @id @default(autoincrement())
+  type      String   @db.VarChar(64)
+  message   String   @db.MediumText
+  created   DateTime @db.DateTime(0)
+  member_id Int?
+  member    member?  @relation(fields: [member_id], references: [id], onUpdate: Restrict, map: "FK_8F3F68C57597D3FE")
+
+  @@index([member_id], map: "IDX_8F3F68C57597D3FE")
+  @@index([created], map: "log_created")
+  @@index([member_id, created], map: "log_member_created")
+  @@index([type, created], map: "log_type_created")
+}
+
+model login_messages {
+  text                        String                        @db.VarChar(255)
+  created                     DateTime                      @db.DateTime(0)
+  expires                     DateTime                      @db.DateTime(0)
+  id                          Int                           @id @default(autoincrement())
+  login_messages_acknowledged login_messages_acknowledged[]
+}
+
+model login_messages_acknowledged {
+  acknowledged   Int            @db.TinyInt
+  messageid      Int
+  memberid       Int
+  login_messages login_messages @relation(fields: [messageid], references: [id], onUpdate: Restrict, map: "FK_D6A0E5F131478478")
+  member         member         @relation(fields: [memberid], references: [id], onUpdate: Restrict, map: "FK_D6A0E5F15B7FF48")
+
+  @@id([messageid, memberid])
+  @@index([messageid], map: "IDX_D6A0E5F131478478")
+  @@index([memberid], map: "IDX_D6A0E5F15B7FF48")
+}
+
+model logs {
+  Str      String   @db.Text
+  Type     String   @db.TinyText
+  created  DateTime @db.DateTime(0)
+  id       Int      @id @default(autoincrement())
+  idMember Int?
+  member   member?  @relation(fields: [idMember], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_F08FC65C13F552E2")
+
+  @@index([idMember], map: "IDX_F08FC65C13F552E2")
+}
+
+model member {
+  id                                                               Int                                 @id @default(autoincrement())
+  Username                                                         String                              @unique(map: "uniq_member_username") @db.VarChar(32)
+  Email                                                            String                              @db.VarChar(255)
+  NewEmail                                                         String?                             @db.VarChar(255)
+  Locale                                                           String                              @db.VarChar(8)
+  LastActive                                                       DateTime?                           @db.DateTime(0)
+  PassWord                                                         String?                             @db.VarChar(100)
+  Status                                                           String                              @db.VarChar(16)
+  Reminders                                                        Int
+  Name                                                             String?                             @db.Text
+  ShortName                                                        String?                             @db.VarChar(255)
+  HideAttribute                                                    Int
+  ProfileLanguage                                                  String?                             @db.VarChar(8)
+  Accommodation                                                    String?                             @db.VarChar(3)
+  AdditionalAccommodationInfo                                      String?                             @db.VarChar(255)
+  ILiveWith                                                        String?                             @db.VarChar(255)
+  StandardOffers                                                   String?                             @db.VarChar(17)
+  MaxGuests                                                        Int
+  MaxLengthOfStay                                                  String?                             @db.VarChar(255)
+  Organizations                                                    String?                             @db.VarChar(255)
+  Restrictions                                                     String?                             @db.VarChar(30)
+  HouseRules                                                       String?                             @db.VarChar(255)
+  created                                                          DateTime                            @db.DateTime(0)
+  updated                                                          DateTime?                           @db.DateTime(0)
+  AboutMe                                                          String?                             @db.VarChar(255)
+  Occupation                                                       String?                             @db.VarChar(255)
+  Gender                                                           String                              @db.VarChar(6)
+  BirthDate                                                        DateTime?                           @db.Date
+  PastTrips                                                        String?                             @db.VarChar(255)
+  PlannedTrips                                                     String?                             @db.VarChar(255)
+  Hobbies                                                          String?                             @db.VarChar(255)
+  Books                                                            String?                             @db.VarChar(255)
+  Music                                                            String?                             @db.VarChar(255)
+  Movies                                                           String?                             @db.VarChar(255)
+  PleaseBring                                                      String?                             @db.VarChar(255)
+  WhereYouSleep                                                    String?                             @db.VarChar(255)
+  OfferGuests                                                      String?                             @db.VarChar(255)
+  OfferHosts                                                       String?                             @db.VarChar(255)
+  GettingThere                                                     String?                             @db.VarChar(255)
+  LastSwitchToActive                                               DateTime?                           @db.DateTime(0)
+  bewelcomed                                                       Int                                 @db.TinyInt
+  RegistrationKey                                                  String?                             @db.VarChar(255)
+  HostingInterest                                                  Int?
+  activity                                                         activity[]
+  activity_attendee                                                activity_attendee[]
+  address                                                          address[]
+  broadcast                                                        broadcast[]
+  broadcastmessages_broadcastmessages_IdReceiverTomember           broadcastmessages[]                 @relation("broadcastmessages_IdReceiverTomember")
+  broadcastmessages_broadcastmessages_IdEnqueuerTomember           broadcastmessages[]                 @relation("broadcastmessages_IdEnqueuerTomember")
+  browser_push_notification                                        browser_push_notification[]
+  browser_push_subscription                                        browser_push_subscription[]
+  api_push_device                                                  api_push_device[]
+  comment_comment_to_member_idTomember                             comment[]                           @relation("comment_to_member_idTomember")
+  comment_comment_from_member_idTomember                           comment[]                           @relation("comment_from_member_idTomember")
+  comment_report                                                   comment_report[]
+  comments_comments_IdFromMemberTomember                           comments[]                          @relation("comments_IdFromMemberTomember")
+  comments_comments_IdToMemberTomember                             comments[]                          @relation("comments_IdToMemberTomember")
+  community_news_community_news_updated_byTomember                 community_news[]                    @relation("community_news_updated_byTomember")
+  community_news_community_news_created_byTomember                 community_news[]                    @relation("community_news_created_byTomember")
+  community_news_comment                                           community_news_comment[]
+  community_news_comment_report                                    community_news_comment_report[]
+  donation                                                         donation[]
+  donations                                                        donations[]
+  feedback                                                         feedback[]
+  flagsmembers                                                     flagsmembers[]
+  forum_post                                                       forum_post[]
+  forum_post_notification                                          forum_post_notification[]
+  forum_post_translation                                           forum_post_translation[]
+  forum_thread_translation                                         forum_thread_translation[]
+  friend_friend_right_idTomember                                   friend[]                            @relation("friend_right_idTomember")
+  friend_friend_left_idTomember                                    friend[]                            @relation("friend_left_idTomember")
+  friend_friend_requester_idTomember                               friend[]                            @relation("friend_requester_idTomember")
+  gallery                                                          gallery[]
+  gallery_comments                                                 gallery_comments[]
+  gallery_items                                                    gallery_items[]
+  group_membership                                                 group_membership[]
+  group_translation                                                group_translation[]
+  groups_related_groups_related_deletedbyTomember                  groups_related[]                    @relation("groups_related_deletedbyTomember")
+  groups_related_groups_related_addedbyTomember                    groups_related[]                    @relation("groups_related_addedbyTomember")
+  leg                                                              leg[]
+  log                                                              log[]
+  login_messages_acknowledged                                      login_messages_acknowledged[]
+  logs                                                             logs[]
+  member_activity_notification_sent                                member_activity_notification_sent[]
+  member_language_level                                            member_language_level[]
+  member_leg_hidden                                                member_leg_hidden[]
+  member_leg_notification_sent                                     member_leg_notification_sent[]
+  member_photo                                                     member_photo?
+  member_translation                                               member_translation[]
+  members_threads_subscribed                                       members_threads_subscribed[]
+  memberspreferences                                               memberspreferences[]
+  message_message_initiator_idTomember                             message[]                           @relation("message_initiator_idTomember")
+  message_message_receiver_idTomember                              message[]                           @relation("message_receiver_idTomember")
+  message_message_sender_idTomember                                message[]                           @relation("message_sender_idTomember")
+  moderator_report_moderator_report_moderator_idTomember           moderator_report[]                  @relation("moderator_report_moderator_idTomember")
+  moderator_report_moderator_report_reporter_idTomember            moderator_report[]                  @relation("moderator_report_reporter_idTomember")
+  mycontacts_mycontacts_IdContactTomember                          mycontacts[]                        @relation("mycontacts_IdContactTomember")
+  mycontacts_mycontacts_IdMemberTomember                           mycontacts[]                        @relation("mycontacts_IdMemberTomember")
+  newsletter_recipient_newsletter_recipient_receiver_idTomember    newsletter_recipient[]              @relation("newsletter_recipient_receiver_idTomember")
+  newsletter_recipient_newsletter_recipient_enqueued_by_idTomember newsletter_recipient[]              @relation("newsletter_recipient_enqueued_by_idTomember")
+  passwordreset                                                    passwordreset?
+  poll                                                             poll[]
+  poll_vote                                                        poll_vote[]
+  polls_polls_IdCreatorTomember                                    polls[]                             @relation("polls_IdCreatorTomember")
+  polls_polls_IdGroupCreatorTomember                               polls[]                             @relation("polls_IdGroupCreatorTomember")
+  polls_contributions                                              polls_contributions[]
+  polls_record_of_choices                                          polls_record_of_choices[]
+  posts_notificationqueue                                          posts_notificationqueue[]
+  privilegescopes                                                  privilegescopes[]
+  profilesvisits_profilesvisits_IdVisitorTomember                  profilesvisits[]                    @relation("profilesvisits_IdVisitorTomember")
+  profilesvisits_profilesvisits_IdMemberTomember                   profilesvisits[]                    @relation("profilesvisits_IdMemberTomember")
+  reports_to_moderators_reports_to_moderators_IdModeratorTomember  reports_to_moderators[]             @relation("reports_to_moderators_IdModeratorTomember")
+  reports_to_moderators_reports_to_moderators_IdReporterTomember   reports_to_moderators[]             @relation("reports_to_moderators_IdReporterTomember")
+  rightsvolunteers                                                 rightsvolunteers[]
+  sub_trips                                                        sub_trips[]
+  team_coordinator                                                 team_coordinator[]
+  translations_translations_IdOwnerTomember                        translations[]                      @relation("translations_IdOwnerTomember")
+  translations_translations_IdTranslatorTomember                   translations[]                      @relation("translations_IdTranslatorTomember")
+  trip                                                             trip[]
+  trips                                                            trips[]
+  word                                                             word[]
+
+  @@index([Accommodation], map: "idx_member_accommodation")
+  @@index([Status, LastActive], map: "idx_member_status_lastactive")
+  @@index([Status, updated], map: "idx_member_status_updated")
+  @@fulltext([Username, Name, AboutMe, Hobbies, Books, Music, Movies, Occupation, PastTrips, PlannedTrips, PleaseBring, WhereYouSleep, OfferGuests, OfferHosts, GettingThere, Organizations, AdditionalAccommodationInfo, ILiveWith, MaxLengthOfStay, HouseRules], map: "ft_member_search")
+}
+
+model member_activity_notification_sent {
+  created     DateTime @db.DateTime(0)
+  id          Int      @id @default(autoincrement())
+  member_id   Int
+  activity_id Int
+  member      member   @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_7304290A7597D3FE")
+  activity    activity @relation(fields: [activity_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_7304290A81C06096")
+
+  @@unique([member_id, activity_id], map: "member_activity_notification_sent_unique")
+  @@index([member_id], map: "IDX_7304290A7597D3FE")
+  @@index([activity_id], map: "IDX_7304290A81C06096")
+}
+
+model member_language_level {
+  level                                             String   @db.VarChar(13)
+  member_id                                         Int
+  language                                          String   @db.VarChar(16)
+  member                                            member   @relation(fields: [member_id], references: [id], onUpdate: Restrict, map: "FK_15F11F17597D3FE")
+  language_member_language_level_languageTolanguage language @relation("member_language_level_languageTolanguage", fields: [language], references: [ShortCode], onUpdate: Restrict, map: "FK_15F11F1D4DB71B5")
+
+  @@id([member_id, language, level])
+  @@index([member_id], map: "IDX_15F11F17597D3FE")
+  @@index([language], map: "IDX_15F11F1D4DB71B5")
+}
+
+model member_leg_hidden {
+  created   DateTime @db.DateTime(0)
+  id        Int      @id @default(autoincrement())
+  member_id Int
+  leg_id    Int
+  member    member   @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_E3C72E687597D3FE")
+  leg       leg      @relation(fields: [leg_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_E3C72E68A0D74527")
+
+  @@unique([member_id, leg_id], map: "member_leg_hidden_unique")
+  @@index([member_id], map: "IDX_E3C72E687597D3FE")
+  @@index([leg_id], map: "IDX_E3C72E68A0D74527")
+}
+
+model member_leg_notification_sent {
+  created   DateTime @db.DateTime(0)
+  id        Int      @id @default(autoincrement())
+  member_id Int
+  leg_id    Int
+  member    member   @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_34A944FF7597D3FE")
+  leg       leg      @relation(fields: [leg_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_34A944FFA0D74527")
+
+  @@unique([member_id, leg_id], map: "member_leg_notification_sent_unique")
+  @@index([member_id], map: "IDX_34A944FF7597D3FE")
+  @@index([leg_id], map: "IDX_34A944FFA0D74527")
+}
+
+model member_photo {
+  FilePath  String   @db.TinyText
+  created   DateTime @db.DateTime(0)
+  id        Int      @id @default(autoincrement())
+  member_id Int?     @unique(map: "UNIQ_769611EB7597D3FE")
+  member    member?  @relation(fields: [member_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_769611EB7597D3FE")
+}
+
+model member_translation {
+  id        Int     @id @default(autoincrement())
+  locale    String  @db.VarChar(8)
+  field     String  @db.VarChar(32)
+  content   String? @db.LongText
+  object_id Int?
+  member    member? @relation(fields: [object_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_6D5451AD232D562B")
+
+  @@unique([locale, object_id, field], map: "lookup_unique_idx")
+  @@index([object_id], map: "IDX_6D5451AD232D562B")
+  @@fulltext([content], map: "ft_member_translation_content")
+}
+
+model members_threads_subscribed {
+  created              DateTime     @db.DateTime(0)
+  ActionToWatch        String       @db.VarChar(7)
+  UnSubscribeKey       String       @db.VarChar(20)
+  notificationsEnabled Int          @db.TinyInt
+  last_read            DateTime?    @db.DateTime(0)
+  id                   Int          @id @default(autoincrement())
+  IdSubscriber         Int
+  IdThread             Int
+  member               member       @relation(fields: [IdSubscriber], references: [id], onUpdate: Restrict, map: "FK_3A1A005C37C59E7B")
+  forum_thread         forum_thread @relation(fields: [IdThread], references: [id], onUpdate: Restrict, map: "FK_3A1A005CAB47864F")
+
+  @@index([IdSubscriber], map: "IDX_3A1A005C37C59E7B")
+  @@index([IdThread], map: "IDX_3A1A005CAB47864F")
+}
+
+model memberspreferences {
+  Value        String      @db.Text
+  updated      DateTime    @db.DateTime(0)
+  created      DateTime    @db.DateTime(0)
+  id           Int         @id @default(autoincrement())
+  IdMember     Int
+  IdPreference Int
+  preferences  preferences @relation(fields: [IdPreference], references: [id], onUpdate: Restrict, map: "FK_2D37244EC7AC7541")
+  member       member      @relation(fields: [IdMember], references: [id], onUpdate: Restrict, map: "FK_2D37244EEA8330B4")
+
+  @@index([IdMember], map: "IDX_2D37244EEA8330B4")
+  @@index([IdMember, IdPreference], map: "memberspreferences_members")
+  @@index([IdPreference], map: "memberspreferences_preferences")
+}
+
+model message {
+  created                             DateTime  @db.DateTime(0)
+  delete_request                      String?   @db.VarChar(57)
+  spam_info                           String    @db.VarChar(71)
+  status                              String    @db.VarChar(7)
+  message                             String    @db.LongText
+  folder                              String    @db.VarChar(8)
+  first_read                          DateTime? @db.DateTime(0)
+  checker_comment                     String?   @db.LongText
+  id                                  Int       @id @default(autoincrement())
+  parent_id                           Int?
+  initiator_id                        Int
+  receiver_id                         Int
+  sender_id                           Int
+  subject_id                          Int?
+  request_id                          Int?
+  subject                             subject?  @relation(fields: [subject_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_B6BD307F23EDC87")
+  request                             request?  @relation(fields: [request_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_B6BD307F427EB8A5")
+  parent                              message?  @relation("messageTomessage", fields: [parent_id], references: [id], onUpdate: Restrict, map: "FK_B6BD307F727ACA70")
+  replies                             message[] @relation("messageTomessage")
+  member_message_initiator_idTomember member    @relation("message_initiator_idTomember", fields: [initiator_id], references: [id], onUpdate: Restrict, map: "FK_B6BD307F7DB3B714")
+  member_message_receiver_idTomember  member    @relation("message_receiver_idTomember", fields: [receiver_id], references: [id], onUpdate: Restrict, map: "FK_B6BD307FCD53EDB6")
+  member_message_sender_idTomember    member    @relation("message_sender_idTomember", fields: [sender_id], references: [id], onUpdate: Restrict, map: "FK_B6BD307FF624B39D")
+
+  @@index([subject_id], map: "IDX_B6BD307F23EDC87")
+  @@index([request_id], map: "IDX_B6BD307F427EB8A5")
+  @@index([parent_id], map: "IDX_B6BD307F727ACA70")
+  @@index([initiator_id], map: "IDX_B6BD307F7DB3B714")
+  @@index([receiver_id], map: "IDX_B6BD307FCD53EDB6")
+  @@index([sender_id], map: "IDX_B6BD307FF624B39D")
+  @@index([created], map: "message_created")
+  @@index([delete_request], map: "message_delete_request")
+  @@index([first_read], map: "message_first_read")
+  @@index([spam_info], map: "message_spam_info")
+  @@index([status], map: "message_status")
+}
+
+model messages {
+  id             Int       @id @default(autoincrement())
+  MessageType    String    @db.VarChar(255)
+  updated        DateTime? @db.DateTime(0)
+  created        DateTime  @db.DateTime(0)
+  DateSent       DateTime  @db.DateTime(0)
+  DeleteRequest  String?   @db.VarChar(57)
+  IdParent       Int?
+  initiator_id   Int
+  IdReceiver     Int
+  IdSender       Int
+  SpamInfo       String    @db.VarChar(71)
+  Status         String    @db.VarChar(7)
+  Message        String    @db.LongText
+  InFolder       String    @db.VarChar(8)
+  WhenFirstRead  DateTime? @db.DateTime(0)
+  CheckerComment String?   @db.LongText
+  subject_id     Int?
+  request_id     Int?
+
+  @@index([DeleteRequest], map: "DeleteRequest")
+  @@index([IdParent, IdReceiver, IdSender], map: "IdParent")
+  @@index([IdReceiver], map: "IdReceiver")
+  @@index([IdSender], map: "IdSender")
+  @@index([Status], map: "IdxStatus")
+  @@index([WhenFirstRead], map: "WhenFirstRead")
+  @@index([SpamInfo], map: "messages_by_spaminfo")
+}
+
+model moderator_report {
+  id                                           Int       @id @default(autoincrement())
+  post_comment                                 String    @db.MediumText
+  status                                       String    @db.VarChar(12)
+  post_id                                      Int
+  thread_id                                    Int
+  last_who_spoke                               String    @db.VarChar(9)
+  created                                      DateTime  @db.DateTime(0)
+  updated                                      DateTime? @db.DateTime(0)
+  reporter_id                                  Int
+  moderator_id                                 Int?
+  member_moderator_report_moderator_idTomember member?   @relation("moderator_report_moderator_idTomember", fields: [moderator_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_27FD8F1AD0AFA354")
+  member_moderator_report_reporter_idTomember  member    @relation("moderator_report_reporter_idTomember", fields: [reporter_id], references: [id], onUpdate: Restrict, map: "FK_27FD8F1AE1CFE6F5")
+
+  @@index([moderator_id], map: "IDX_27FD8F1AD0AFA354")
+  @@index([reporter_id], map: "IDX_27FD8F1AE1CFE6F5")
+  @@index([post_id, reporter_id], map: "moderator_report_post_idx")
+  @@index([status])
+  @@index([thread_id], map: "moderator_report_thread_idx")
+}
+
+model mycontacts {
+  created                             DateTime        @db.DateTime(0)
+  updated                             DateTime        @db.DateTime(0)
+  Category                            String          @db.VarChar(255)
+  Comment                             String          @db.LongText
+  id                                  Int             @id @default(autoincrement())
+  IdMember                            Int?
+  IdContact                           Int?
+  member_mycontacts_IdContactTomember member?         @relation("mycontacts_IdContactTomember", fields: [IdContact], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_CDF15822DE2A0F69")
+  member_mycontacts_IdMemberTomember  member?         @relation("mycontacts_IdMemberTomember", fields: [IdMember], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_CDF15822EA8330B4")
+  note_category                       note_category[]
+
+  @@index([IdContact], map: "IDX_CDF15822DE2A0F69")
+  @@index([IdMember], map: "IDX_CDF15822EA8330B4")
+}
+
+model newsletter_recipient {
+  status                                             String    @db.VarChar(16)
+  updated                                            DateTime  @db.DateTime(0)
+  unsubscribe_key                                    String?   @db.VarChar(64)
+  newsletter_id                                      Int
+  receiver_id                                        Int
+  enqueued_by_id                                     Int?
+  broadcast                                          broadcast @relation(fields: [newsletter_id], references: [id], onUpdate: Restrict, map: "FK_C5BE71C922DB1917")
+  member_newsletter_recipient_receiver_idTomember    member    @relation("newsletter_recipient_receiver_idTomember", fields: [receiver_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_C5BE71C9CD53EDB6")
+  member_newsletter_recipient_enqueued_by_idTomember member?   @relation("newsletter_recipient_enqueued_by_idTomember", fields: [enqueued_by_id], references: [id], onUpdate: Restrict, map: "FK_C5BE71C9E65F9FFB")
+
+  @@id([newsletter_id, receiver_id])
+  @@index([newsletter_id], map: "IDX_C5BE71C922DB1917")
+  @@index([receiver_id], map: "IDX_C5BE71C9CD53EDB6")
+  @@index([enqueued_by_id], map: "IDX_C5BE71C9E65F9FFB")
+  @@index([status, updated], map: "newsletter_recipient_status_idx")
+  @@index([unsubscribe_key])
+}
+
+model note_category {
+  id         Int        @id @default(autoincrement())
+  name       String     @db.VarChar(255)
+  note_id    Int
+  mycontacts mycontacts @relation(fields: [note_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_1617C55F26ED0855")
+
+  @@unique([note_id, name], map: "note_category_unique")
+  @@index([note_id], map: "IDX_1617C55F26ED0855")
+  @@index([name])
+}
+
+model params {
+  updated                         DateTime @db.DateTime(0)
+  IsRealProductionDatabase        String   @db.VarChar(255)
+  recordonline                    Int
+  ToggleDonateBar                 Int
+  neededperyear                   Int
+  campaignstartdate               DateTime @db.Date
+  MailToNotifyWhenNewMemberSignup String   @db.Text
+  FeatureForumClosed              String   @db.VarChar(255)
+  FeatureAjaxChatClosed           String   @db.VarChar(255)
+  FeatureSignupClose              String   @db.VarChar(255)
+  FeatureSearchPageIsClosed       String   @db.VarChar(255)
+  FeatureQuickSearchIsClosed      String   @db.VarChar(255)
+  AjaxChatSpecialAllowedList      String   @db.Text
+  AjaxChatDebuLevel               Int
+  ReloadRightsAndFlags            String   @db.VarChar(255)
+  logs_id_midnight                Int
+  previous_logs_id_midnight       Int
+  memcache                        String   @db.VarChar(255)
+  DayLightOffset                  Int
+  NbCommentsInLastComments        Int
+  IdCommentOfTheMoment            Int
+  MailBotMode                     String   @db.VarChar(255)
+  ToggleStatsForWordsUsage        String   @db.VarChar(255)
+  id                              Int      @id @default(autoincrement())
+}
+
+model passwordreset {
+  generated DateTime @db.DateTime(0)
+  token     String   @db.VarChar(64)
+  id        Int      @id @default(autoincrement())
+  member_id Int?     @unique(map: "UNIQ_9FEDC81D7597D3FE")
+  member    member?  @relation(fields: [member_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_9FEDC81D7597D3FE")
+}
+
+model poll {
+  id                 Int                @id @default(autoincrement())
+  title              String             @db.VarChar(255)
+  description        String             @db.MediumText
+  status             String             @db.VarChar(10)
+  choice_type        String             @db.VarChar(10)
+  results_visibility String             @db.VarChar(12)
+  anonymous          Int                @db.TinyInt
+  allow_comments     Int                @db.TinyInt
+  can_change_vote    Int                @db.TinyInt
+  starts_at          DateTime?          @db.DateTime(0)
+  ends_at            DateTime?          @db.DateTime(0)
+  created_at         DateTime           @db.DateTime(0)
+  updated_at         DateTime           @db.DateTime(0)
+  creator_id         Int?
+  member             member?            @relation(fields: [creator_id], references: [id], onUpdate: Restrict, map: "FK_84BCFA4561220EA6")
+  poll_choice        poll_choice[]
+  poll_group         poll_group[]
+  poll_translation   poll_translation[]
+  poll_vote          poll_vote[]
+
+  @@index([creator_id], map: "IDX_84BCFA4561220EA6")
+}
+
+model poll_choice {
+  id                      Int                       @id @default(autoincrement())
+  text                    String                    @db.LongText
+  votes                   Int
+  created_at              DateTime                  @db.DateTime(0)
+  poll_id                 Int
+  poll                    poll                      @relation(fields: [poll_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_2DAE19C93C947C0F")
+  poll_choice_translation poll_choice_translation[]
+  poll_vote_choice        poll_vote_choice[]
+
+  @@index([poll_id], map: "IDX_2DAE19C93C947C0F")
+}
+
+model poll_choice_translation {
+  id          Int          @id @default(autoincrement())
+  locale      String       @db.VarChar(8)
+  field       String       @db.VarChar(32)
+  content     String?      @db.LongText
+  object_id   Int?
+  poll_choice poll_choice? @relation(fields: [object_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_364DB0C8232D562B")
+
+  @@unique([locale, object_id, field], map: "lookup_unique_idx")
+  @@index([object_id], map: "IDX_364DB0C8232D562B")
+}
+
+model poll_group {
+  poll_id  Int
+  group_id Int
+  poll     poll  @relation(fields: [poll_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_B7139043C947C0F")
+  group    group @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_B713904FE54D947")
+
+  @@id([poll_id, group_id])
+  @@index([poll_id], map: "IDX_B7139043C947C0F")
+  @@index([group_id], map: "IDX_B713904FE54D947")
+}
+
+model poll_translation {
+  id        Int     @id @default(autoincrement())
+  locale    String  @db.VarChar(8)
+  field     String  @db.VarChar(32)
+  content   String? @db.LongText
+  object_id Int?
+  poll      poll?   @relation(fields: [object_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_860B326D232D562B")
+
+  @@unique([locale, object_id, field], map: "lookup_unique_idx")
+  @@index([object_id], map: "IDX_860B326D232D562B")
+}
+
+model poll_vote {
+  id               Int                @id @default(autoincrement())
+  comment          String?            @db.LongText
+  created_at       DateTime           @db.DateTime(0)
+  poll_id          Int
+  member_id        Int?
+  poll             poll               @relation(fields: [poll_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_ED568EBE3C947C0F")
+  member           member?            @relation(fields: [member_id], references: [id], onUpdate: Restrict, map: "FK_ED568EBE7597D3FE")
+  poll_vote_choice poll_vote_choice[]
+
+  @@unique([poll_id, member_id], map: "poll_vote_member")
+  @@index([poll_id], map: "IDX_ED568EBE3C947C0F")
+  @@index([member_id], map: "IDX_ED568EBE7597D3FE")
+}
+
+model poll_vote_choice {
+  poll_vote_id   Int
+  poll_choice_id Int
+  poll_choice    poll_choice @relation(fields: [poll_choice_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_FF2E5FCA52514F25")
+  poll_vote      poll_vote   @relation(fields: [poll_vote_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_FF2E5FCA8E8957C3")
+
+  @@id([poll_vote_id, poll_choice_id])
+  @@index([poll_choice_id], map: "IDX_FF2E5FCA52514F25")
+  @@index([poll_vote_id], map: "IDX_FF2E5FCA8E8957C3")
+}
+
+model polls {
+  Status                              String                      @db.VarChar(255)
+  ResultsVisibility                   String                      @db.VarChar(255)
+  Type                                String                      @db.VarChar(255)
+  updated                             DateTime                    @db.DateTime(0)
+  Started                             DateTime                    @db.DateTime(0)
+  Ended                               DateTime                    @db.DateTime(0)
+  created                             DateTime                    @db.DateTime(0)
+  title                               Int
+  ForMembersOnly                      String                      @db.VarChar(255)
+  IdLocationsList                     Int
+  IdGroupsList                        Int
+  IdCountriesList                     Int
+  OpenToSubGroups                     String                      @db.VarChar(255)
+  TypeOfChoice                        String                      @db.VarChar(255)
+  CanChangeVote                       String                      @db.VarChar(255)
+  AllowComment                        String                      @db.VarChar(255)
+  Description                         Int
+  WhereToRestrictMember               String                      @db.Text
+  Anonym                              String                      @db.VarChar(255)
+  id                                  Int                         @id @default(autoincrement())
+  IdGroupCreator                      Int?
+  IdCreator                           Int?
+  member_polls_IdCreatorTomember      member?                     @relation("polls_IdCreatorTomember", fields: [IdCreator], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_1D3CC6EE2E4E0332")
+  member_polls_IdGroupCreatorTomember member?                     @relation("polls_IdGroupCreatorTomember", fields: [IdGroupCreator], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_1D3CC6EECAF43085")
+  polls_choices                       polls_choices[]
+  polls_contributions                 polls_contributions[]
+  polls_list_allowed_groups           polls_list_allowed_groups[]
+  polls_record_of_choices             polls_record_of_choices[]
+
+  @@index([IdGroupCreator], map: "IDX_1D3CC6EECAF43085")
+  @@index([IdCreator], map: "IdCreator")
+}
+
+model polls_choices {
+  IdChoiceText            Int
+  Counter                 Int
+  updated                 DateTime                  @db.DateTime(0)
+  created                 DateTime                  @db.DateTime(0)
+  id                      Int                       @id @default(autoincrement())
+  IdPoll                  Int?
+  polls                   polls?                    @relation(fields: [IdPoll], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_A3D97E43F0EDA1ED")
+  polls_record_of_choices polls_record_of_choices[]
+
+  @@index([IdPoll], map: "IdPoll")
+}
+
+model polls_contributions {
+  Email            String   @db.VarChar(255)
+  EmailIsConfirmed String   @db.VarChar(255)
+  updated          DateTime @db.DateTime(0)
+  created          DateTime @db.DateTime(0)
+  comment          String   @db.Text
+  id               Int      @id @default(autoincrement())
+  IdPoll           Int?
+  IdMember         Int?
+  member           member?  @relation(fields: [IdMember], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_D41FF2B3EA8330B4")
+  polls            polls?   @relation(fields: [IdPoll], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_D41FF2B3F0EDA1ED")
+
+  @@unique([IdMember, IdPoll], map: "polls_contributions_members")
+  @@index([IdMember], map: "IDX_D41FF2B3EA8330B4")
+  @@index([IdPoll], map: "polls_contributions_Poll")
+  @@index([Email], map: "polls_contributions_email")
+}
+
+model polls_list_allowed_groups {
+  IdPoll  Int
+  IdGroup Int
+  group   group @relation(fields: [IdGroup], references: [id], onUpdate: Restrict, map: "FK_B72F84B5B93E44")
+  polls   polls @relation(fields: [IdPoll], references: [id], onUpdate: Restrict, map: "FK_B72F84F0EDA1ED")
+
+  @@id([IdPoll, IdGroup])
+  @@index([IdGroup], map: "IDX_B72F84B5B93E44")
+  @@index([IdPoll], map: "IDX_B72F84F0EDA1ED")
+}
+
+model polls_record_of_choices {
+  updated       DateTime       @db.DateTime(0)
+  created       DateTime       @db.DateTime(0)
+  Email         String         @db.VarChar(255)
+  id            Int            @id @default(autoincrement())
+  IdPollChoice  Int?
+  IdPoll        Int?
+  IdMember      Int?
+  polls_choices polls_choices? @relation(fields: [IdPollChoice], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_807EBBBDB04B0BEB")
+  member        member?        @relation(fields: [IdMember], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_807EBBBDEA8330B4")
+  polls         polls?         @relation(fields: [IdPoll], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_807EBBBDF0EDA1ED")
+
+  @@index([Email], map: "polls_record_of_choices_email")
+  @@index([IdMember], map: "polls_record_of_choices_members")
+  @@index([IdPoll], map: "polls_record_of_choices_poll")
+  @@index([IdPollChoice], map: "polls_record_of_choices_poll_choice")
+}
+
+model posts_notificationqueue {
+  Status            String     @db.VarChar(255)
+  Type              String     @db.VarChar(255)
+  IdSubscription    Int
+  TableSubscription String     @db.VarChar(64)
+  MessageId         String?    @unique(map: "posts_notificationqueue_message_id_unique") @db.VarChar(255)
+  id                Int        @id @default(autoincrement())
+  created           DateTime   @db.DateTime(0)
+  updated           DateTime?  @db.DateTime(0)
+  IdMember          Int
+  IdPost            Int
+  forum_post        forum_post @relation(fields: [IdPost], references: [id], onUpdate: Restrict, map: "FK_D2884CD32EDB3725")
+  member            member     @relation(fields: [IdMember], references: [id], onUpdate: Restrict, map: "FK_D2884CD3EA8330B4")
+
+  @@index([IdPost], map: "IDX_D2884CD32EDB3725")
+  @@index([IdMember], map: "IDX_D2884CD3EA8330B4")
+  @@index([Status], map: "posts_notificationqueue_status")
+}
+
+model preferences {
+  position           Int
+  codeName           String               @unique(map: "codeName") @db.VarChar(30)
+  codeDescription    String               @db.VarChar(30)
+  Description        String               @db.Text
+  created            DateTime             @db.DateTime(0)
+  DefaultValue       String               @db.TinyText
+  PossibleValues     String               @db.TinyText
+  Status             String               @db.VarChar(255)
+  id                 Int                  @id @default(autoincrement())
+  memberspreferences memberspreferences[]
+}
+
+model privileges {
+  controller      String            @db.VarChar(64)
+  method          String            @db.VarChar(64)
+  type            String            @db.VarChar(64)
+  id              Int               @id @default(autoincrement())
+  privilegescopes privilegescopes[]
+
+  @@unique([controller, method, type], map: "controller")
+}
+
+model privilegescopes {
+  updated     DateTime   @db.DateTime(0)
+  IdType      String     @db.VarChar(32)
+  IdMember    Int
+  IdRole      Int
+  IdPrivilege Int
+  roles       roles      @relation(fields: [IdRole], references: [id], onUpdate: Restrict, map: "FK_D89F5ADA2338D1C2")
+  member      member     @relation(fields: [IdMember], references: [id], onUpdate: Restrict, map: "FK_D89F5ADAEA8330B4")
+  privileges  privileges @relation(fields: [IdPrivilege], references: [id], onUpdate: Restrict, map: "FK_D89F5ADAFD563E06")
+
+  @@id([IdMember, IdRole, IdPrivilege, IdType])
+  @@index([IdRole], map: "IDX_D89F5ADA2338D1C2")
+  @@index([IdMember], map: "IDX_D89F5ADAEA8330B4")
+  @@index([IdPrivilege], map: "IDX_D89F5ADAFD563E06")
+}
+
+model profilesvisits {
+  created                                 DateTime @db.DateTime(0)
+  updated                                 DateTime @db.DateTime(0)
+  IdMember                                Int
+  IdVisitor                               Int
+  member_profilesvisits_IdVisitorTomember member   @relation("profilesvisits_IdVisitorTomember", fields: [IdVisitor], references: [id], onUpdate: Restrict, map: "FK_247F0D6558AD08CE")
+  member_profilesvisits_IdMemberTomember  member   @relation("profilesvisits_IdMemberTomember", fields: [IdMember], references: [id], onUpdate: Restrict, map: "FK_247F0D65EA8330B4")
+
+  @@id([IdMember, IdVisitor])
+  @@index([IdVisitor], map: "IDX_247F0D6558AD08CE")
+  @@index([IdMember], map: "IDX_247F0D65EA8330B4")
+}
+
+model rememberme_token {
+  series   String   @id @db.VarChar(88)
+  value    String   @db.VarChar(88)
+  lastUsed DateTime @db.DateTime(0)
+  class    String   @default("") @db.VarChar(100)
+  username String   @db.VarChar(200)
+}
+
+model reports_to_moderators {
+  PostComment                                      String    @db.Text
+  ModeratorComment                                 String    @db.Text
+  Status                                           String    @db.VarChar(12)
+  IdPost                                           Int
+  IdThread                                         Int
+  Type                                             String    @db.VarChar(13)
+  LastWhoSpoke                                     String    @db.VarChar(9)
+  id                                               Int       @id @default(autoincrement())
+  created                                          DateTime  @db.DateTime(0)
+  updated                                          DateTime? @db.DateTime(0)
+  IdReporter                                       Int?
+  IdModerator                                      Int?
+  member_reports_to_moderators_IdModeratorTomember member?   @relation("reports_to_moderators_IdModeratorTomember", fields: [IdModerator], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_4DD28F87104616E9")
+  member_reports_to_moderators_IdReporterTomember  member?   @relation("reports_to_moderators_IdReporterTomember", fields: [IdReporter], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_4DD28F876A28C979")
+
+  @@index([IdModerator], map: "IDX_4DD28F87104616E9")
+  @@index([IdReporter], map: "IDX_4DD28F876A28C979")
+  @@index([IdReporter, IdPost, IdThread], map: "IdReporter")
+}
+
+model request {
+  id                   Int       @id @default(autoincrement())
+  arrival              DateTime  @db.DateTime(0)
+  departure            DateTime? @db.DateTime(0)
+  flexible             Int?      @db.TinyInt
+  number_of_travellers Int
+  status               Int
+  created              DateTime  @db.DateTime(0)
+  updated              DateTime? @db.DateTime(0)
+  invite_for_leg       Int?
+  message              message[]
+  leg                  leg?      @relation(fields: [invite_for_leg], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_3B978F9F9B262DC")
+
+  @@index([invite_for_leg], map: "IDX_3B978F9F9B262DC")
+}
+
+model rights {
+  created          DateTime           @db.DateTime(0)
+  Name             String             @db.TinyText
+  Description      String             @db.Text
+  id               Int                @id @default(autoincrement())
+  rightsvolunteers rightsvolunteers[]
+}
+
+model rightsvolunteers {
+  id       Int      @id @default(autoincrement())
+  Level    Int
+  Scope    String   @db.TinyText
+  Comment  String   @db.Text
+  updated  DateTime @db.DateTime(0)
+  created  DateTime @db.DateTime(0)
+  IdMember Int?
+  IdRight  Int?
+  rights   rights?  @relation(fields: [IdRight], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_9489C1FF6CB30F95")
+  member   member?  @relation(fields: [IdMember], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_9489C1FFEA8330B4")
+
+  @@unique([IdMember, IdRight], map: "rightsvolunteers_members")
+  @@index([IdRight], map: "IDX_9489C1FF6CB30F95")
+  @@index([IdMember], map: "IDX_9489C1FFEA8330B4")
+}
+
+model roles {
+  name            String            @unique(map: "name") @db.VarChar(128)
+  description     String            @db.VarChar(256)
+  id              Int               @id @default(autoincrement())
+  privilegescopes privilegescopes[]
+}
+
+model sessions {
+  sess_id       Bytes @id @db.VarBinary(128)
+  sess_data     Bytes
+  sess_lifetime Int   @db.UnsignedInt
+  sess_time     Int   @db.UnsignedInt
+
+  @@index([sess_lifetime], map: "sess_lifetime_idx")
+}
+
+model stats {
+  created                DateTime @db.DateTime(0)
+  NbActiveMembers        Int
+  NbMessageSent          Int
+  NbMessageRead          Int
+  NbRequestsSent         Int
+  NbRequestsAccepted     Int
+  NbMemberWithOneTrust   Int
+  NbMemberWhoLoggedToday Int
+  NbLegsCreated          Int
+  NbInvitationsSent      Int
+  NbInvitationsAccepted  Int
+  id                     Int      @id @default(autoincrement())
+
+  @@index([created], map: "created")
+}
+
+model sub_trips {
+  id                                    Int      @id @default(autoincrement())
+  arrival                               DateTime @db.Date
+  departure                             DateTime @db.Date
+  options                               String?  @db.VarChar(34)
+  trip_id                               Int
+  location                              Int
+  invited_by                            Int?
+  member                                member?  @relation(fields: [invited_by], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_46371463421FF255")
+  location_sub_trips_locationTolocation location @relation("sub_trips_locationTolocation", fields: [location], references: [geoname_id], onUpdate: Restrict, map: "FK_463714635E9E89CB")
+  trips                                 trips    @relation(fields: [trip_id], references: [id], onUpdate: Restrict, map: "FK_46371463A5BC2E0E")
+
+  @@index([invited_by], map: "IDX_46371463421FF255")
+  @@index([location], map: "IDX_463714635E9E89CB")
+  @@index([trip_id], map: "IDX_46371463A5BC2E0E")
+}
+
+model subject {
+  id      Int       @id @default(autoincrement())
+  subject String    @db.VarChar(255)
+  message message[]
+}
+
+model team_coordinator {
+  team      String @id @db.VarChar(32)
+  member_id Int
+  member    member @relation(fields: [member_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "FK_FECEE1277597D3FE")
+
+  @@index([member_id], map: "IDX_FECEE1277597D3FE")
+}
+
+model translations {
+  IdTrad                                   Int
+  created                                  DateTime  @db.DateTime(0)
+  updated                                  DateTime? @db.DateTime(0)
+  Type                                     String    @db.VarChar(255)
+  Sentence                                 String    @db.Text
+  IdRecord                                 Int
+  TableColumn                              String    @db.VarChar(200)
+  id                                       Int       @id @default(autoincrement())
+  ShortCode                                String    @db.VarChar(16)
+  IdOwner                                  Int
+  IdTranslator                             Int?
+  member_translations_IdOwnerTomember      member    @relation("translations_IdOwnerTomember", fields: [IdOwner], references: [id], onUpdate: Restrict, map: "FK_C6B7DA8717199CFD")
+  language                                 language  @relation(fields: [ShortCode], references: [ShortCode], onUpdate: Restrict, map: "FK_C6B7DA876FFD4460")
+  member_translations_IdTranslatorTomember member?   @relation("translations_IdTranslatorTomember", fields: [IdTranslator], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_C6B7DA87C20826F9")
+
+  @@index([IdOwner], map: "IDX_C6B7DA8717199CFD")
+  @@index([ShortCode], map: "IDX_C6B7DA876FFD4460")
+  @@index([IdTranslator], map: "IDX_C6B7DA87C20826F9")
+}
+
+model trip {
+  summary             String    @db.VarChar(150)
+  description         String    @db.VarChar(4096)
+  count_of_travellers Int
+  invitation_radius   Int
+  created             DateTime  @db.DateTime(0)
+  updated             DateTime? @db.DateTime(0)
+  deleted             DateTime? @db.DateTime(0)
+  additional_info     String    @db.VarChar(13)
+  id                  Int       @id @default(autoincrement())
+  creator_id          Int
+  leg                 leg[]
+  member              member    @relation(fields: [creator_id], references: [id], onUpdate: Restrict, map: "FK_7656F53B61220EA6")
+
+  @@index([creator_id], map: "IDX_7656F53B61220EA6")
+}
+
+model trips {
+  id                Int         @id @unique(map: "id_UNIQUE") @default(autoincrement())
+  summary           String      @db.VarChar(150)
+  description       String      @db.VarChar(4096)
+  countOfTravellers Int
+  invitation_radius Int
+  created           DateTime    @db.DateTime(0)
+  updated           DateTime?   @db.DateTime(0)
+  deleted           DateTime?   @db.DateTime(0)
+  additionalInfo    String      @db.VarChar(13)
+  created_by        Int
+  sub_trips         sub_trips[]
+  member            member      @relation(fields: [created_by], references: [id], onUpdate: Restrict, map: "FK_AA7370DADE12AB56")
+
+  @@index([created_by], map: "memberId_idx")
+}
+
+model uploaded_image {
+  filename String   @db.VarChar(100)
+  mimetype String   @db.VarChar(100)
+  size     Int
+  width    Int
+  height   Int
+  created  DateTime @db.DateTime(0)
+  fileinfo String   @db.TinyText
+  filehash String   @db.TinyText
+  id       Int      @id @default(autoincrement())
+}
+
+model word {
+  code                String    @db.VarChar(128)
+  domain              String    @db.VarChar(17)
+  Sentence            String    @db.Text
+  created             DateTime  @db.DateTime(0)
+  updated             DateTime? @db.DateTime(0)
+  majorupdate         DateTime? @db.DateTime(0)
+  donottranslate      String    @db.VarChar(3)
+  Description         String    @db.Text
+  TranslationPriority Int
+  isarchived          Int?      @db.TinyInt
+  previous_sentence   String?   @db.Text
+  sentence_changed    DateTime? @db.DateTime(0)
+  format              String?   @db.VarChar(6)
+  ShortCode           String    @db.VarChar(16)
+  author_id           Int?
+  language            language  @relation(fields: [ShortCode], references: [ShortCode], onUpdate: Restrict, map: "FK_C3F175116FFD4460")
+  member              member?   @relation(fields: [author_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "FK_C3F17511F675F31B")
+
+  @@id([code, ShortCode])
+  @@index([ShortCode], map: "IDX_C3F175116FFD4460")
+  @@index([author_id], map: "IDX_C3F17511F675F31B")
+}
+
+/// This service's own table (sql/001_api_push_device.sql): the app's Expo push tokens.
+model api_push_device {
+  id         Int       @id @default(autoincrement())
+  member_id  Int
+  token      String    @unique(map: "uniq_api_push_device_token") @db.VarChar(255)
+  platform   String    @db.VarChar(16)
+  created    DateTime  @db.DateTime(0)
+  last_seen  DateTime? @db.DateTime(0)
+  last_error String?   @db.VarChar(255)
+  member     member    @relation(fields: [member_id], references: [id], onDelete: Cascade, map: "fk_api_push_device_member")
+
+  @@index([member_id], map: "idx_api_push_device_member")
+}

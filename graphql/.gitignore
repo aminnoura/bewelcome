@@ -1,0 +1,6 @@
+node_modules
+dist
+# Keep environment variables out of version control
+.env
+# Written by `prisma generate` (npm install runs it)
+/src/generated

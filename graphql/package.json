@@ -1,0 +1,47 @@
+{
+  "name": "bewelcome-graphql",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19 || ^22.12 || >=24.0"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "build": "prisma generate && tsc -p tsconfig.json && cp src/generated/datamodel.json dist/generated/datamodel.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:pull": "prisma db pull && prisma generate",
+    "generate": "prisma generate",
+    "schema:print": "tsx src/scripts/printSchema.ts",
+    "test": "vitest run",
+    "test:db": "TEST_DATABASE=1 vitest run",
+    "postinstall": "prisma generate",
+    "db:migrate": "tsx src/scripts/migrate.ts",
+    "jobs": "tsx src/jobs/cli.ts"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/adapter-mariadb": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^17.4.2",
+    "graphql": "^17.1.0",
+    "graphql-scalars": "^2.0.1",
+    "graphql-yoga": "^6.1.1",
+    "jose": "^6.3.0",
+    "nodemailer": "^10.6.3",
+    "sharp": "^0.35.6",
+    "web-push": "^4.0.0"
+  },
+  "devDependencies": {
+    "@prisma/generator-helper": "^7.10.1",
+    "@types/node": "^20.19.43",
+    "@types/nodemailer": "^8.0.2",
+    "@types/web-push": "^3.6.4",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.12"
+  }
+}

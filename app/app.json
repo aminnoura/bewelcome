@@ -16,6 +16,22 @@
       "bundler": "metro",
       "output": "single",
       "name": "BeWelcome — Hospitality Exchange"
-    }
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#F37000"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "BeWelcome uses your photos to set your profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ]
   }
 }

@@ -8,7 +8,7 @@ import { breakpoints, colors, radii } from '../theme/tokens';
 export function TripsScreen() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= breakpoints.desktop;
-  const { trips, navigate } = useApp();
+  const { trips, navigate, deleteTrip } = useApp();
   const [tab, setTab] = useState<'mine' | 'nearby'>('mine');
 
   const list = trips.filter((t) => (tab === 'mine' ? t.isMine : !t.isMine));
@@ -32,6 +32,7 @@ export function TripsScreen() {
             onChange={setTab}
           />
         </View>
+        <Button label="+ New trip" size="sm" onPress={() => navigate('newTrip')} />
       </View>
 
       <View style={[styles.grid, isDesktop && styles.gridDesktop]}>
@@ -99,6 +100,9 @@ export function TripsScreen() {
                   size="sm"
                   onPress={() => navigate(trip.isMine ? 'explore' : 'messages')}
                 />
+                {trip.isMine && (
+                  <Button label="Remove trip" variant="ghost" size="sm" onPress={() => deleteTrip(trip.id)} />
+                )}
               </View>
             </Card>
           ))
