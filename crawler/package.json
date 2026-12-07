@@ -1,0 +1,24 @@
+{
+  "name": "bewelcome-crawler",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone, polite crawler that snapshots bewelcome.org pages into JSON/NDJSON files. Independent of app/, graphql/ and backend/.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "crawl": "tsx src/cli.ts",
+    "reparse": "tsx src/reparse.ts",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "node-html-parser": "^9.0.14"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3"
+  }
+}
